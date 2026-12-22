@@ -16,6 +16,7 @@ Steps (in order); each step reads only files written by earlier steps:
   gpu             noise levels, larger budgets, check of the GPU port (needs an NVIDIA GPU
                   and CuPy; otherwise the stored result files are used)
   extra           true error, effect sizes, statistics of the GPU experiments
+  grouped         pooled noise tests on the 50 independent noise samples
   figures         all figures (PDF + PNG)
   tables          LaTeX tables (paper/tables/)
   turkish         Turkish tables and figures; same numbers in both versions
@@ -44,6 +45,7 @@ STEPS = [
     ("bic", [sys.executable, os.path.join(HERE, "bic.py")]),
     ("gpu", [sys.executable, os.path.join(HERE, "gpu_experiments.py")]),
     ("extra", [sys.executable, os.path.join(HERE, "analyze_extra.py")]),
+    ("grouped", [sys.executable, os.path.join(HERE, "analyze_grouped.py")]),
     ("figures", [sys.executable, os.path.join(HERE, "make_figures.py")]),
     ("tables", [sys.executable, os.path.join(HERE, "make_tables.py")]),
     ("turkish", [sys.executable, os.path.join(HERE, "make_turkish.py")]),

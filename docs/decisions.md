@@ -39,3 +39,7 @@
 - **Correction in analyze.py.** Final SSE values of identical solutions differ by about 1e-16, and the old code ranked these differences. Values are now rounded to 9 significant digits and the tie-corrected rank-sum test is used (mannwhitneyu instead of ranksums). Three of 30 comparisons changed: F1 ANS-PSO (= to -), F2 ANS-PSO (+ to =), F3 MA-ANS (- to =). ANS: 8/7/0 to 6/8/1; MA: 3/2/10 to 3/3/9. Friedman ranks changed as well.
 - The true error is compared after rounding to 4 significant digits, because it varies by about 1e-7 (relative) between runs that end at the same solution.
 - Noise study repeated with K chosen by BIC per data set (requested by the user). Design fixed beforehand: K = 2..14, 5 scan runs per method and K, BIC from the lowest SSE of all methods, one common K for all methods, 30 fresh runs with new seeds.
+
+## Correction to the noise study statistics (22.12.2026, Turkish short version)
+- The 10 noise samples per function are scaled to the three levels, so the 150 data sets are 50 independent groups, not 150. experiments/analyze_grouped.py repeats the pooled tests on the 50 groups (mean log median over the levels; sensitivity check on mean ranks). paper/main_tr.tex uses these tests. The tests per noise level are unaffected.
+- paper/main.tex and paper/long_version/main.tex still report the pooled tests on 150 data sets.
