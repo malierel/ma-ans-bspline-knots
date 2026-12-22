@@ -1,0 +1,19 @@
+# source papers (copyright)
+refs_pdf/
+/lisansüstümakale.pdf
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# LaTeX
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+.claude/settings.local.json

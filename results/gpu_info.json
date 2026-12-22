@@ -1,0 +1,33 @@
+{
+ "device": "NVIDIA GeForce RTX 2070 SUPER",
+ "cupy": "14.3.0",
+ "gpu_validation": {
+  "runs": 6000,
+  "nfe": 120000000,
+  "seconds": 87.2,
+  "nfe_per_s": 1375462
+ },
+ "noise": {
+  "runs": 18000,
+  "nfe": 360000000,
+  "seconds": 81.8,
+  "nfe_per_s": 4398904
+ },
+ "budget": {
+  "runs": 1600,
+  "nfe": 148000000,
+  "seconds": 581.4,
+  "nfe_per_s": 254542
+ },
+ "noise_bic_scan": {
+  "runs": 39000,
+  "nfe": 780000000,
+  "seconds": 415.9
+ },
+ "noise_bic": {
+  "runs": 18000,
+  "nfe": 360000000,
+  "seconds": 85.2,
+  "nfe_per_s": 4226716
+ }
+}

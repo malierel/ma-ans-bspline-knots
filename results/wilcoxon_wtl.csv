@@ -1,0 +1,13 @@
+alg,vs,wins,ties,losses
+MA,ANS,0,2,3
+MA,PSO,1,1,3
+MA,DE,2,0,3
+ANS,MA,3,2,0
+ANS,PSO,1,3,1
+ANS,DE,2,3,0
+PSO,MA,3,1,1
+PSO,ANS,1,3,1
+PSO,DE,2,1,2
+DE,MA,3,0,2
+DE,ANS,0,3,2
+DE,PSO,2,1,2

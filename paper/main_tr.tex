@@ -1,0 +1,246 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[turkish,shorthands=off]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage[section]{placeins}
+\usepackage{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{../figures/tr/}}
+\newcommand{\fittab}[1]{\begin{adjustbox}{max width=\textwidth}\input{tables_tr/#1}\end{adjustbox}}
+\floatname{algorithm}{Algoritma}
+\algblockdefx[Tekrar]{Tekrar}{TekrarSon}[1]{#1 \textbf{tekrarla}}{\textbf{tekrar sonu}}
+\algblockdefx[Her]{Her}{HerSon}[1]{\textbf{her} #1 \textbf{için}}{\textbf{döngü sonu}}
+
+\title{Gürültülü Verilere Serbest Düğümlü Kuadratik B-Spline Yaklaşımı:\\
+Mayıs Sineği Optimizasyon Algoritması ile\\ Komşuluklar Arası Aramanın Karşılaştırılması}
+\author{Mehmet Ali Erel (Öğrenci No: 503020260086)\\
+Bilgisayar Mühendisliği Bölümü, Eskişehir Osmangazi Üniversitesi\\
+\href{mailto:503020260086@ogrenci.ogu.edu.tr}{\texttt{503020260086@ogrenci.ogu.edu.tr}}\\[1ex]
+{\normalsize Ders: Algoritma Tasarımı ve Analizi}\\
+{\normalsize Dersin sorumlusu: Prof.\ Dr.\ İdiris Dağ, \href{mailto:idag@ogu.edu.tr}{\texttt{idag@ogu.edu.tr}}}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+En küçük kareler ile bulunan bir spline'ın başarısı, düğümlerin nereye yerleştirildiğine bağlıdır. İyi düğümler bulmak ise çok sayıda yerel minimumu olan, konveks olmayan bir problemdir. Bu çalışmada Mayıs Sineği Optimizasyon Algoritması (Mayfly Optimization Algorithm, MA) ile Komşuluklar Arası Arama (Across Neighborhood Search, ANS) bu problem üzerinde karşılaştırılmış, parçacık sürü optimizasyonu (PSO) ve diferansiyel gelişim (DE) referans yöntem olarak kullanılmıştır. Görev, beş test fonksiyonundan alınan gürültülü örneklere serbest düğümlü kuadratik B-spline uydurmaktır. Bütün yöntemlere koşu başına 20.000 değerlendirme, fonksiyon başına 30 koşu ve aynı ayar süreci tanınmıştır. Hata kareleri toplamı (SSE) üzerinde yapılan ikili Wilcoxon testlerinde en iyi sonucu ANS (6 galibiyet, 8 beraberlik, 1 yenilgi), en kötü sonucu MA (3 galibiyet, 3 beraberlik, 9 yenilgi) almıştır. MA en hızlı yakınsayan yöntemdir ama iyileşmeyi erken bırakır. Üç gürültü düzeyinde 150 veri setiyle yapılan ikinci deney bu sıralamayı doğrulamıştır. Buna karşılık sonuçlar gürültüsüz fonksiyonlarla karşılaştırıldığında, düğüm sayısı sabitken MA öne geçmiştir. Düğüm sayısı Bayesçi bilgi ölçütüyle seçildiğinde bu üstünlük kaybolmuş, MA, ANS ve PSO arasında anlamlı bir fark kalmamıştır. Düğüm sayısını iyi seçmek, bu üç yöntemden hangisinin kullanıldığından daha önemli çıkmıştır.
+\end{abstract}
+
+\noindent\textbf{Anahtar kelimeler:} serbest düğümlü spline; B-spline; düğüm yerleştirme; Mayıs Sineği Optimizasyon Algoritması; Komşuluklar Arası Arama; metasezgisel yöntemler
+
+% =====================================================================
+\section{Giriş}
+
+Düğümleri sabit olan bir spline'ın katsayıları doğrusal en küçük kareler ile bulunur. Düğümler serbest bırakılırsa, iyi yerleştirilmiş birkaç düğüm eşit aralıklı pek çok düğümün kaçırdığı bir kırılmayı ya da sıçramayı yakalayabilir. Ancak problem bu durumda konveks olmaktan çıkar ve çok sayıda yerel minimum içerir. Genetik algoritmalar~\cite{holland1975}, PSO~\cite{kennedy1995} ve DE~\cite{storn1997} gibi popülasyon tabanlı yöntemler bu yüzden doğal bir seçimdir. ``Bedava öğle yemeği yok'' teoremlerine~\cite{wolpert1997} göre hiçbir yöntem bütün problemlerde en iyi değildir. Bir yöntemin, kullanılacağı problem üzerinde sınanması gerekir.
+
+Burada düğüm yerleştirme için iki yeni yöntemi sınıyoruz: Mayıs Sineği Optimizasyon Algoritması (MA)~\cite{zervoudakis2020} ve Komşuluklar Arası Arama (ANS)~\cite{wu2016}. Bildiğimiz kadarıyla ANS, serbest düğümlü B-spline yaklaşımına daha önce uygulanmamış, MA ile ANS de doğrudan karşılaştırılmamıştır. MA'nın düğüm yerleştirmede bulabildiğimiz tek önceki kullanımı \citet{cheng2024} tarafından yapılan çalışmadır. O çalışmada bir kömür kesicisinin kesme yolu planlanmış, MA yalnızca PSO ile karşılaştırılmıştır.
+
+İki soruya yanıt arıyoruz: Eşit bütçeyle en düşük hatayı hangi yöntem bulur? Gürültülü veride daha düşük hata, verinin arkasındaki fonksiyona daha iyi yaklaşmak anlamına gelir mi?
+
+% =====================================================================
+\section{İlgili çalışmalar}
+
+Düğüm yerleştirmek için bugüne kadar düğüm sayısını da Bayesçi bilgi ölçütüyle (BIC) seçen gerçek kodlu bir genetik algoritma~\cite{yoshimoto2003}, yapay bağışıklık sistemi~\cite{ulker2009}, PSO~\cite{galvez2011,mohanty2021}, klonal seçim~\cite{galvez2015} ve seyrek bir modelin önceden seçtiği düğümlerden başlayan DE~\cite{luo2022} kullanılmıştır. \citet{dung2017} ise metasezgisel yöntemlere başvurmaz: kaba düğümleri ikiye bölme ile bulur, ardından doğrusal olmayan en küçük kareler ile iyileştirir.
+
+Bizimkine en yakın çalışma \citet{cheng2024} tarafından yapılmıştır. Orada da değişkenler iç düğümlerdir ve katsayılar en küçük kareler ile hesaplanır, ancak çözülen problem kısıtlı bir mühendislik problemidir. Biz özellikleri bilinen test fonksiyonları kullanıyor, karşılaştırmaya ANS ve DE'yi katıyor, bütün yöntemlere aynı bütçeyi veriyor ve farkları istatistiksel olarak sınıyoruz.
+
+\citet{piotrowski2018}, ANS'yi PSO'nun sadeleştirilmiş bir türü olarak tanımlar, $n$ parametresini seçmenin zor olduğunu belirtir ve yöntemin \citet{kononova2015} tarafından tanımlanan anlamda yapısal yanlılık taşıdığını gösterir: yöntem, amaç fonksiyonu ne olursa olsun arama uzayının bazı bölgelerini yeğler. Aynı türden bir testi dört yönteme de uyguluyoruz.
+
+% =====================================================================
+\section{Problemin tanımı}\label{sec:problem}
+
+$[a,b]$ aralığındaki $N$ noktada $y_i=f(x_i)+\varepsilon_i$, $\varepsilon_i\sim\mathcal N(0,\sigma^2)$ değerleri gözlenir. İç düğümleri $\tau_1<\dots<\tau_K$ olan kuadratik bir spline'ın düğüm vektörü $\mathbf t=(a,a,a,\tau_1,\dots,\tau_K,b,b,b)$ olur. Spline'ın $K+3$ taban fonksiyonu Cox--de Boor bağıntısıyla~\cite{cox1972,deboor1972,piegl1997} hesaplanır:
+\begin{equation}
+B_{j,p}(x) = \frac{x-t_j}{t_{j+p}-t_j}\,B_{j,p-1}(x) + \frac{t_{j+p+1}-x}{t_{j+p+1}-t_{j+1}}\,B_{j+1,p-1}(x),
+\qquad B_{j,0}(x)=\mathbf 1[t_j\le x<t_{j+1}].
+\end{equation}
+Burada $0/0=0$ alınır. $h$ aralıklı, eşit uzaklıktaki $x_m$ düğümleri için bu bağıntı $B=\tfrac12Q_m$ verir:
+\begin{equation}
+Q_m(x)=\frac{1}{h^2}
+\begin{cases}
+(x_{m+2}-x)^2-3(x_{m+1}-x)^2+3(x_m-x)^2, & x_{m-1}\le x\le x_m,\\
+(x_{m+2}-x)^2-3(x_{m+1}-x)^2, & x_m\le x\le x_{m+1},\\
+(x_{m+2}-x)^2, & x_{m+1}\le x\le x_{m+2},\\
+0, & \text{diğer durumlarda}.
+\end{cases}
+\end{equation}
+Serbest düğümler eşit aralıklı olmadığından hesaplarda bağıntının kendisi kullanılır.
+
+$B_{ij}=B_{j,2}(x_i)$ olmak üzere en küçüklenen büyüklük şudur:
+\begin{equation}
+\mathrm{SSE}(\boldsymbol\tau)=\min_{\mathbf c}\ \lVert\mathbf B(\boldsymbol\tau)\,\mathbf c-\mathbf y\rVert_2^2 .
+\end{equation}
+$\mathbf c$ katsayıları doğrusal en küçük kareler ile bulunduğu için arama yalnızca $K$ düğümün konumu üzerinde yapılır. Yöntemler $[a,b]^K$ kutusunda çalışır. Her değerlendirmeden önce vektör sıralanır ve gerekiyorsa düğümler kaydırılır. Böylece komşu düğümler arasında ve düğümlerle aralığın uçları arasında en az iki veri aralığı kalır. Yöntem kendi vektörünü onarılmamış hâliyle saklar.
+
+$K$'yı seçmek için $\mathrm{BIC}(K)=N\ln(\mathrm{SSE}_K/N)+(2K+3)\ln N$ ölçütü~\cite{schwarz1978} en küçüklenir. Buradaki $2K+3$, katsayıların ve serbest düğümlerin toplam sayısıdır.
+
+% =====================================================================
+\section{Mayıs Sineği Optimizasyon Algoritması}
+
+MA~\cite{zervoudakis2020}, erkeklerden ($\mathbf x_i$) ve dişilerden ($\mathbf y_i$) oluşan iki popülasyonla çalışır; her bireyin bir $\mathbf v_i$ hızı vardır. Özgün makaledeki geliştirilmiş sürümü kullanıyoruz. Erkek, kendi en iyi konumu $\mathbf p_i$ ile genel en iyi konum $\mathbf g$'ye doğru hareket eder. Dişi ise aynı sıradaki erkek kendisinden iyiyse ona yönelir:
+\begin{align}
+\text{erkek:}\quad &\mathbf v_i \leftarrow g\,\mathbf v_i + a_1 e^{-\beta \lVert\mathbf x_i-\mathbf p_i\rVert^2}(\mathbf p_i-\mathbf x_i) + a_2 e^{-\beta \lVert\mathbf x_i-\mathbf g\rVert^2}(\mathbf g-\mathbf x_i),\label{eq:male}\\
+\text{dişi:}\quad &\mathbf v_i \leftarrow g\,\mathbf v_i + a_2 e^{-\beta \lVert\mathbf x_i-\mathbf y_i\rVert^2}(\mathbf x_i-\mathbf y_i).\label{eq:female}
+\end{align}
+En iyi erkekler bunun yerine rastgele bir dans yapar: $\mathbf v_i\leftarrow\mathbf v_i+d\,\mathbf r$. Karşısında daha iyi bir erkek bulunmayan dişiler rastgele uçar: $\mathbf v_i\leftarrow g\,\mathbf v_i+fl\,\mathbf r$. İki durumda da $\mathbf r\sim U[-1,1]^D$ alınır. Hızlar sınırlıdır; $d$ ve $fl$ her iterasyonda $\delta$ çarpanıyla küçülür. Aynı sıradaki çiftler, $\mathbf L$ rastgele bir vektör olmak üzere iki yavru üretir:
+\begin{equation}
+\mathbf o_1 = \mathbf L\odot\mathbf x + (1-\mathbf L)\odot\mathbf y,\qquad
+\mathbf o_2 = \mathbf L\odot\mathbf y + (1-\mathbf L)\odot\mathbf x.\label{eq:mate}
+\end{equation}
+Yavrulardan birinin kopyası Gauss gürültüsüyle mutasyona uğratılır (Algoritma~\ref{alg:ma}). Makalenin belirtmediği ayrıntılarda, örneğin yavru sayısında, yazarların MATLAB kodunu izledik. Makale ile kodun çeliştiği yerlerde makaleyi esas aldık.
+
+\begin{algorithm}[!htbp]
+\caption{Mayıs Sineği Optimizasyon Algoritması (uygulandığı biçimiyle)}\label{alg:ma}
+\begin{algorithmic}[1]
+\State erkekleri ve dişileri kutuda düzgün dağılımla başlat, $\mathbf v_i=\mathbf 0$; değerlendir; $\mathbf p_i$ ve $\mathbf g$'yi belirle
+\Tekrar{değerlendirme bütçesi bitene kadar}
+  \State her dişiyi \eqref{eq:female} ile ya da rastgele uçuşla hareket ettir; değerlendir
+  \State her erkeği \eqref{eq:male} ile ya da dansla hareket ettir; değerlendir; $\mathbf p_i$ ve $\mathbf g$'yi güncelle
+  \State iki cinsiyeti sırala; aynı sıradakileri \eqref{eq:mate} ile çiftleştir; bir yavrunun kopyasını mutasyona uğrat; değerlendir
+  \State yavruları rastgele erkek ve dişi olarak ayır; her cinsiyetin en iyilerini koru
+  \State $d\leftarrow d\,\delta$, $fl\leftarrow fl\,\delta$
+\TekrarSon
+\end{algorithmic}
+\end{algorithm}
+
+% =====================================================================
+\section{Komşuluklar Arası Arama}
+
+ANS'de~\cite{wu2016} konumu $\mathbf{pos}_i$ olan $m$ birey bulunur ve her birey bulduğu en iyi konumu ($\mathbf r_i$) hatırlar. Birey her nesilde $D$ boyuttan $n$ tanesini rastgele seçer. Seçilen boyutlarda başka bir $g$ bireyinin en iyi konumu çevresinde arar ($g$ her boyut için yeniden çekilir), kalan boyutlarda ise kendi en iyi konumunun çevresinde kalır:
+\begin{equation}
+pos_{id} \leftarrow
+\begin{cases}
+r_{gd} + G(0,\sigma^2)\,\lvert r_{gd}-pos_{id}\rvert, & d \text{ seçildiyse},\ g\ne i,\\
+r_{id} + G(0,\sigma^2)\,\lvert r_{id}-pos_{id}\rvert, & \text{diğer durumlarda}.
+\end{cases}\label{eq:ans}
+\end{equation}
+Burada $G$, Gauss dağılımlı rastgele bir sayıdır (Algoritma~\ref{alg:ans}). Adım boyu popülasyon içindeki bir uzaklıkla orantılı olduğundan popülasyon yakınsadıkça küçülür.
+
+\begin{algorithm}[!htbp]
+\caption{Komşuluklar Arası Arama (uygulandığı biçimiyle)}\label{alg:ans}
+\begin{algorithmic}[1]
+\State $\mathbf{pos}_i$ konumlarını kutuda düzgün dağılımla başlat; değerlendir; $\mathbf r_i\leftarrow\mathbf{pos}_i$
+\Tekrar{değerlendirme bütçesi bitene kadar}
+  \Her{$i=1,\dots,m$}
+    \State $n$ boyut seç; $\mathbf{pos}_i$'yi \eqref{eq:ans} ile hareket ettir; kutuya kırp; değerlendir
+    \State $f(\mathbf{pos}_i)<f(\mathbf r_i)$ ise $\mathbf r_i\leftarrow\mathbf{pos}_i$
+  \HerSon
+\TekrarSon
+\end{algorithmic}
+\end{algorithm}
+
+% =====================================================================
+\section{Deney düzeni}\label{sec:setup}
+
+\paragraph{Test fonksiyonları.} $[0,1]$ aralığında, her biri farklı bir zorluk taşıyan beş fonksiyon tanımladık:
+\begin{align*}
+F_1(x) &= 1/(1+25(2x-1)^2) && \text{düzgün tepe}, & K&=6,\\
+F_2(x) &= e^{-5|x-0{,}4|} + 0{,}8\max(0,\,x-0{,}75) && 0{,}4 \text{ ve } 0{,}75\text{'te kırılma}, & K&=6,\\
+F_3(x) &= \sin(2\pi x) + \mathbf 1[x\ge0{,}6] && 0{,}6\text{'da sıçrama}, & K&=6,\\
+F_4(x) &= \sin(6\pi x^2) && \text{artan frekanslı salınım}, & K&=12,\\
+F_5(x) &= \text{kuadratik spline} && \text{düğümler } 0{,}15;\ 0{,}35;\ 0{,}60;\ 0{,}80, & K&=4.
+\end{align*}
+$F_5$'in katsayıları $(0;\ 1{,}2;\ -0{,}4;\ 0{,}9;\ 0{,}2;\ 1{,}0;\ 0{,}1)$ olarak alınmıştır. Her fonksiyon eşit aralıklı $N=200$ noktada örneklenmiş, değer aralığının \%5'i kadar Gauss gürültüsü eklenmiştir.
+
+\paragraph{Yöntemler ve ayar.} MA'da 20 erkek ve 20 dişi, ANS'de $m=20$, PSO ve DE'de 40 birey vardır. PSO'nun genel en iyi (global-best) türü kullanılmış, eylemsizlik ağırlığı~\cite{shi1998} 0{,}9'dan 0{,}4'e doğrusal olarak düşürülmüştür. DE'nin türü DE/rand/1/bin'dir. Bütün yöntemler konumları kutuya kırpar. Her yöntem için üç aday ayar, ayrı bir fonksiyonda 10'ar kez çalıştırılmış ve SSE medyanı en düşük olan seçilmiştir. Sonuçta MA'nın mutasyon adımı aralığın 0{,}01'i, ANS'de $n=D$, PSO'da $c_1=c_2=2$ ve aralığa eşit bir hız sınırı, DE'de $F=0{,}5$ ve $CR=0{,}1$ olmuştur. Diğer bütün parametreler yayımlanmış değerlerindedir.
+
+\paragraph{Ana deney.} Her yöntem her fonksiyonda 20.000 değerlendirmeyle 30 kez çalıştırılmıştır. Son SSE değerleri çift yönlü Wilcoxon sıra toplamı testiyle~\cite{wilcoxon1945}, altı çift üzerinden Holm düzeltmesi~\cite{holm1979} yapılarak $\alpha=0{,}05$ düzeyinde karşılaştırılmıştır. Dokuz basamağa kadar aynı olan değerler eşit sayılmıştır. Fonksiyonlar genelinde Friedman testi~\cite{friedman1937,derrac2011} kullanılmıştır.
+
+\paragraph{Gürültü deneyi.} Her fonksiyon \%2, \%5 ve \%10 gürültüyle, her düzeyde 10 yeni gürültü örneğiyle örneklenmiştir. Ortaya çıkan 150 veri setinin her birinde her yöntem 30 kez çalıştırılmıştır. Ardından bütün deney, $K$ her veri seti için BIC ile seçilerek tekrarlanmıştır. BIC, $K=2,\dots,14$ için dört yöntemin bulduğu en iyi sonuçtan hesaplandığından bütün yöntemler aynı $K$'yı kullanır. $f$ bilindiği için, uydurulan $s$ spline'ının gerçek hatasını da veriyoruz: $E=\big(\frac1N\sum_i(s(x_i)-f(x_i))^2\big)^{1/2}$. Hiçbir yöntem arama sırasında bu değeri görmez. Yöntemler veri seti başına medyanları üzerinden, Friedman testi ve Holm düzeltmeli Wilcoxon işaretli sıra testiyle karşılaştırılmıştır.
+
+\paragraph{Daha büyük bütçe.} $F_4$'te her yöntem ayrıca 200.000'e varan değerlendirmeyle 100'er kez çalıştırılmıştır.
+
+\paragraph{Uygulama.} Ana deney Python ile işlemcide yürütülmüştür. Gürültü ve bütçe deneylerinde aynı yöntemlerin CUDA sürümü, NVIDIA RTX 2070 SUPER ekran kartında kullanılmıştır. Bu sürümün ana veri setlerindeki sonuçları işlemci kodununkilerden anlamlı biçimde ayrılmamıştır (20 sıra toplamı testi, düzeltilmiş en küçük $p=0{,}53$).
+
+% =====================================================================
+\section{Bulgular}
+
+\subsection{Ana deney}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{30 koşunun son SSE değerleri. Kalın: en düşük medyan ve ortalama. İsabet: bulunan en iyi SSE'ye bağıl $10^{-6}$ yakınlıkta biten koşuların payı. Süre: aynı anda 12 koşu yürütülürken koşu başına ortalama saniye.}\label{tab:summary}
+\fittab{summary}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Beş fonksiyondaki sıra toplamı testlerinde satırdaki yöntemin galibiyet/beraberlik/yenilgi sayıları.}\label{tab:wtl}
+\fittab{wilcoxon_wtl}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{fits.pdf}
+\caption{Veri, gerçek fonksiyon ve bulunan en iyi spline. Kırmızı çizgiler: bulunan düğümler; üçgenler: $F_5$'in gerçek düğümleri.}\label{fig:fits}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{convergence.pdf}
+\caption{O ana kadar bulunan en iyi SSE ile bilinen en iyi SSE arasındaki farkın medyanı ve çeyrekler arası aralığı.}\label{fig:conv}
+\end{figure}
+
+Sonuçlar Tablo~\ref{tab:summary} ve Tablo~\ref{tab:wtl}'de, en iyi eğriler Şekil~\ref{fig:fits}'de verilmiştir. ANS 6 galibiyet, 8 beraberlik ve 1 yenilgi almış, yalnızca $F_1$'de PSO'ya yenilmiştir. MA'nın 3 galibiyeti, 3 beraberliği ve 9 yenilgisi vardır. Düzgün $F_1$'de en iyi yöntem, koşularının \%73'ünde en iyi çözümü bulan PSO'dur. En zor durum olan $F_4$'te en düşük medyanı ANS vermiştir. DE en iyi çözüme hiç ulaşamamış, ancak $F_1$, $F_2$, $F_3$ ve $F_4$'te sonuçları diğer yöntemlerinkinden daha az değişmiştir. $F_5$'te MA, ANS ve PSO 30 koşunun hepsinde aynı düğümleri bulmuştur; bu düğümlerin gerçek düğümlere ortalama uzaklığı 0{,}00963'tür. Farklar küçüktür: en büyük ve en küçük SSE medyanı arasındaki fark $F_5$'te \%0{,}5, $F_4$'te \%2{,}6'dır ve diğer fonksiyonlarda bu iki değerin arasında kalır. Yalnızca beş fonksiyon bulunduğundan Friedman testi anlamlı çıkmamıştır ($p=0{,}2304$).
+
+MA'nın nerede geride kaldığı Şekil~\ref{fig:conv}'de görülür. MA, $F_4$ dışındaki bütün fonksiyonlarda en fazla 950 değerlendirmede son medyanının \%0{,}1 yakınına gelir, sonrasında neredeyse hiç değişmez. ANS'nin yakınsaması daha uzun sürer ama $F_1$ ve $F_2$'de daha düşük bir hatada biter. PSO ve DE bütçe bittiğinde hâlâ iyileşmektedir.
+
+\subsection{Gürültü deneyi}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Gürültü deneyinde veri setleri üzerinden ortalama sıralar (1 en iyi; düzey başına 50 veri seti). Kalın: en düşük sıra. Her ölçüt için sekiz Friedman testinin hepsinde $p<0{,}002$.}\label{tab:ranks}
+\fittab{noise_ranks_short}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{extra.pdf}
+\caption{(a) $F_4$'te bütçeye göre son SSE: 100 koşunun medyanı ve çeyrekler arası aralığı. (b) 150 veri seti üzerinden ortalama sıralar.}\label{fig:extra}
+\end{figure}
+
+\paragraph{Sabit $K$.} SSE'de ana deneydeki sıralama tekrarlanmıştır (Tablo~\ref{tab:ranks}, Şekil~\ref{fig:extra}b). ANS her gürültü düzeyinde birincidir ve bütün veri setleri birlikte alındığında diğer yöntemlerin her birinden anlamlı olarak iyidir. Sonuncu olan MA ise her birinden anlamlı olarak kötüdür.
+
+Gerçek hatada, bütün veri setleri birlikte alındığında MA birincidir ve diğerlerinden anlamlı olarak iyidir. \%10 gürültüde SSE ile gerçek hata arasındaki sıra korelasyonu $F_1$'den $F_4$'e kadar negatiftir ($-0{,}58$ ile $-0{,}70$ arası). Yani SSE'si düşük koşular gerçek fonksiyondan daha uzakta kalma eğilimindedir. $K$'nın gerçek düğüm sayısına eşit olduğu $F_5$'te ise korelasyon her düzeyde pozitiftir.
+
+\paragraph{BIC ile seçilen $K$.} BIC çoğunlukla bizim sabitlediğimizden daha az düğüm seçer; $F_5$'te medyanda gerçek sayıyı bulur. Bu durumda MA'nın üstünlüğü kaybolur: gerçek hatada MA, ANS ve PSO arasında anlamlı fark yoktur, DE ise üçünden de anlamlı olarak kötüdür. \%10 gürültüde daha küçük $K$, gerçek hatayı medyanda ANS için \%12{,}4, PSO için \%10{,}4, DE için \%14{,}0 düşürmüştür. MA'daki değişim (\%3{,}8) anlamlı değildir. \%2 gürültüde hiçbir yöntemde anlamlı bir değişim görülmemiştir.
+
+\subsection{Daha büyük bütçe ve yapısal yanlılık}
+
+$F_4$'te daha fazla değerlendirme MA'ya yaramamıştır (Şekil~\ref{fig:extra}a): SSE medyanı 20.000 değerlendirmede 1{,}5306, 200.000 değerlendirmede 1{,}5316'dır. ANS 100.000 değerlendirmeye kadar diğerlerinden anlamlı olarak iyidir. 200.000'de DE onu yakalar ve aradaki fark anlamlı olmaktan çıkar ($p=0{,}23$). $F_4$'ü güvenilir biçimde çözen bir yöntem yoktur. Bilinen en iyi çözümü en sık ANS bulur, o da koşularının yalnızca \%6 ile \%10'unda.
+
+Yanlılık testinde her yöntem, $[0,1]^6$ üzerinde tümüyle rastgele değerler veren bir amaç fonksiyonunu 1000 kez en küçüklemiştir. Yansız bir yöntemin son noktaları düzgün dağılmalıdır, oysa dört yöntemde de altı koordinatın hepsinde düzgün dağılım reddedilmiştir. MA örneklerinin \%76{,}9'unu aralığın orta yarısına, PSO ise \%45{,}0'ını tam sınırlara yerleştirir.
+
+% =====================================================================
+\section{Tartışma}
+
+SSE'yi en iyi küçülten yöntem ANS'dir; MA ise yarışamayacak kadar erken durur. MA'nın çekim terimleri ve katı hayatta kalma kuralı muhtemelen popülasyonu birkaç iterasyonda daraltır, giderek sönen dans ve uçuş da bundan sonra pek bir şey katmaz. ANS'nin adım boyu ise muhtemelen daha yavaş küçülür; bu da çok sayıda yerel minimumu olan $F_4$'te işe yarıyor olabilir.
+
+Daha düşük SSE ancak düğüm sayısı doğruysa daha iyi bir eğri demektir. Düğüm fazlaysa fazladan serbestlik gürültüyü izlemeye gider ve daha güçlü bir yöntem bunu daha da iyi yapar. O zaman MA'nın erken durması kendi lehine işler. MA'nın sabit $K$ ile gerçek hatada öne geçip BIC ile bu üstünlüğü yitirmesinin en olası nedeni budur.
+
+Çalışmanın sınırları da vardır. Veriler yapay ve tek boyutludur; tek bir örneklem büyüklüğü ve Gauss gürültüsü kullanılmıştır. Her yöntem tek bir fonksiyonda, üç aday arasından ayarlanmıştır. BIC dört yöntemin en iyi sonucundan hesaplandığı için tek bir yöntem kullanan biri başka bir $K$ bulabilir. Yanlılık sonuçları, sınırlarda kırpma yapılmasına bağlıdır. Ayrıca MA uygulamamız özgün makaledeki sonucu tam olarak yakalayamamıştır: 50 boyutlu Sphere fonksiyonunda 5 koşunun medyanı $9{,}36\times10^{-9}$, özgün makalede ise 50 koşunun medyanı $2{,}9511\times10^{-10}$'dur. Yazarların kodundaki bütün ayarları kullanan sürüm $2{,}88\times10^{-14}$ ortalamaya ulaşmıştır. Demek ki MA, makale ile kodun ayrıldığı ayrıntılara güçlü biçimde bağlıdır.
+
+% =====================================================================
+\section{Sonuç}
+
+Eşit bütçeyle, serbest düğümlü kuadratik B-spline'larda SSE'yi en güvenilir biçimde küçülten yöntem ANS olmuştur. MA en hızlı yakınsayan ama en az isabetli yöntemdir. Düğüm sayısı fazla olduğunda daha düşük SSE, spline'ı gerçek fonksiyona yaklaştırmamıştır. Bu nedenle önce düğüm sayısının, örneğin BIC ile, seçilmesini öneriyoruz. Bu yapıldıktan sonra MA, ANS ve PSO deneylerimizde anlamlı bir fark göstermemiştir; ortalama sırası da en iyi olduğu için ANS bunların arasında güvenli bir seçimdir. Sıradaki adımlar, ölçülmüş verilerle çalışmak ve düğüm sayısını da aramaya katmaktır.
+
+% =====================================================================
+\bibliographystyle{plainnat_tr}
+\bibliography{refs_tr}
+
+\end{document}

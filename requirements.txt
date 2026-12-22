@@ -1,0 +1,8 @@
+# versions used for the published results (Python 3.14.5)
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+pandas==3.0.6
+joblib==1.6.0
+PyYAML==6.0.5
+# optional, only for the GPU experiments: cupy-cuda12x[ctk]==14.3.0

@@ -1,0 +1,474 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage[section]{placeins}
+\usepackage{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{../figures/}}
+\newcommand{\tabdir}{tables}
+\newcommand{\fittab}[1]{\begin{adjustbox}{max width=\textwidth}\input{\tabdir/#1}\end{adjustbox}}
+\newcommand{\R}{\mathbb{R}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{Free-Knot Quadratic B-Spline Approximation of Noisy Data:\\
+A Comparison of the Mayfly Optimization Algorithm and\\ Across Neighborhood Search}
+\author{Mehmet Ali Erel (Student No.\ 503020260086)\\
+Computer Engineering Department, Eskisehir Osmangazi University\\
+\href{mailto:503020260086@ogrenci.ogu.edu.tr}{\texttt{503020260086@ogrenci.ogu.edu.tr}}\\[1ex]
+{\normalsize Course: Algorithm Design and Analysis}\\
+{\normalsize Instructor: Prof.\ Dr.\ İdiris Dağ, \href{mailto:idag@ogu.edu.tr}{\texttt{idag@ogu.edu.tr}}}}
+\date{}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Placing the knots of a least-squares spline is a nonconvex optimisation problem with many local minima. We study the problem for quadratic B-splines with a fixed number of free interior knots, fitted to noisy samples of five one-dimensional test functions: a smooth peak, a function with kinks, a function with a jump, a chirp, and a spline with known knots. For fixed knots the spline coefficients follow from linear least squares, so the metaheuristic only searches the knot positions. We compare the Mayfly Optimization Algorithm (MA) and Across Neighborhood Search (ANS), with particle swarm optimization (PSO) and differential evolution (DE) as baselines. All four methods receive the same budget of 20{,}000 function evaluations, 30 independent runs per test function, and parameters selected by one common tuning procedure on a separate function. ANS had the best record in the pairwise Wilcoxon tests (6 wins, 8 ties, 1 loss) and obtained the lowest median error on the hardest case (the chirp). MA converged fastest but stopped improving early and had the most losses (3 wins, 3 ties, 9 losses). On the spline with known knots, MA, ANS and PSO returned the same solution in all 30 runs. A second study on 150 data sets with three noise levels, run on a GPU, confirmed that ANS minimises the SSE best and MA worst. The order changed when the fits were compared with the noise-free functions: MA then had the best mean rank and DE the worst; at high noise, runs with a lower SSE tended to lie further from the true function. This advantage of MA disappeared when the number of knots was chosen by the Bayesian information criterion instead of being fixed. A test on an objective without information showed that all four methods are structurally biased, but in different directions: MA concentrates its samples in the centre of the search box, and PSO concentrates them on the bounds. The criterion also recovered the true number of knots for the synthetic spline.
+\end{abstract}
+
+\noindent\textbf{Keywords:} free-knot spline; B-spline; knot placement; Mayfly Optimization Algorithm; Across Neighborhood Search; metaheuristics; structural bias
+
+% =====================================================================
+\section{Introduction}
+
+Population-based metaheuristics have a long history in continuous optimisation. Holland's genetic algorithms~\cite{holland1975} introduced selection, crossover and mutation on a population of candidate solutions. Particle swarm optimization (PSO)~\cite{kennedy1995}, later extended with an inertia weight~\cite{shi1998}, moves particles under the pull of their own best positions and the best position of the swarm. Differential evolution (DE)~\cite{storn1997} builds trial vectors from scaled differences of population members. Since then a large number of new methods have been proposed. The no free lunch theorems~\cite{wolpert1997} state that, averaged over all possible problems, no optimiser is better than another. A new method therefore has to be judged on the class of problems where it is meant to be used, and under a fair experimental protocol.
+
+This paper looks at one such class: knot placement for spline approximation. A spline with fixed knots is a linear model, and its coefficients follow from linear least squares. The approximation quality, however, depends strongly on where the knots are. A few well-placed knots can capture a kink or a jump that many equally spaced knots miss. With the knots as unknowns the problem becomes nonlinear and nonconvex, and it has many local minima. This is why the problem has been attacked with genetic algorithms~\cite{yoshimoto2003}, artificial immune systems~\cite{ulker2009}, PSO~\cite{galvez2011,mohanty2021}, clonal selection~\cite{galvez2015} and DE~\cite{luo2022}.
+
+We compare two newer metaheuristics on this problem: the Mayfly Optimization Algorithm (MA)~\cite{zervoudakis2020} and Across Neighborhood Search (ANS)~\cite{wu2016}. Both are simple to implement, have few parameters and were reported to perform well on standard benchmarks. Independent analysis has also raised questions about ANS: \citet{piotrowski2018} describes it as a simplified variant of PSO, shows that it is structurally biased, and finds that one of its parameters is hard to choose. We therefore include the structural bias test of \citet{kononova2015} in the comparison.
+
+To the best of our knowledge, ANS has not previously been applied to free-knot B-spline approximation, and MA and ANS have not been directly compared. The only earlier use of MA for knot placement that we found is the work of \citet{cheng2024}, who optimised the interior knots of a B-spline for a constrained engineering task (the cutting path of a coal shearer) and compared MA only with PSO.
+
+The contributions of the paper are:
+\begin{itemize}
+\item a formulation of free-knot quadratic B-spline fitting as a $K$-dimensional box-constrained problem, with a repair operator for the ordering and minimum-gap constraints;
+\item an implementation of MA and ANS that follows the original papers, with every unspecified detail documented, and a check of the MA implementation against the results of its original paper;
+\item a comparison of MA, ANS, PSO and DE under an equal evaluation budget and a common tuning procedure, with nonparametric tests, convergence curves and knot histograms;
+\item a robustness study with 150 further data sets, three noise levels and larger budgets, in which the fits are also judged by their distance to the noise-free function, with a fixed number of knots and with the number chosen by an information criterion;
+\item a structural bias test of all four methods, following \citet{kononova2015} and \citet{piotrowski2018};
+\item a small study of the choice of the number of knots with the Bayesian information criterion~\cite{schwarz1978}.
+\end{itemize}
+
+All code, configuration files, raw results, figures and tables are produced by a single script, and every number in this paper is read from those result files.
+
+% =====================================================================
+\section{Related work}
+
+\citet{yoshimoto2003} fitted splines to data with a real-coded genetic algorithm that also selects the number of knots with the Bayesian information criterion; their data include functions with discontinuities and cusps. \citet{ulker2009} turned knot adjustment for B-spline curve approximation into a discrete combinatorial problem, solved it with an artificial immune system, and based the affinity measure on the Akaike information criterion. \citet{galvez2011} applied PSO to compute the knot locations in data fitting with free-knot B-splines, and \citet{galvez2015} used an elitist clonal selection algorithm that determines both the number and the location of the knots. \citet{mohanty2021} combined PSO with model selection for adaptive spline fitting. They reduced the overfitting caused by knot clustering with explicit regularisation, and studied the main design choices on simulated noisy data and benchmark functions. \citet{luo2022} proposed a two-stage method: an $\ell_{\infty,1}$-norm model selects candidate knots and hence the number of knots, and DE then optimises the knot positions, starting from the candidates. \citet{dung2017} gave a direct method without metaheuristics: the data are split by bisection with a given error tolerance to obtain coarse knots, and the knot locations and continuity levels are then refined by nonlinear least squares.
+
+\citet{cheng2024} is the closest earlier work and, as far as we know, the only one that uses the Mayfly algorithm for knot placement. They plan the cutting path of a coal shearer as a B-spline that follows an estimated coal--rock interface. The interior knots are the design variables; for each knot vector the coefficients are computed by least squares, and the root-mean-square error between the spline and the interface is minimised. Constraints on smoothness, end points and the share of cut rock are handled by a dynamic piecewise penalty. The problem is solved with MA including the improvements proposed in the original MA paper (velocity limit, gravity coefficient, damping of the dance and flight coefficients, offspring mutation), and MA is compared with PSO. Our study has a different aim and scope. We use free-knot fitting of noisy data as a test problem, with test functions whose features (kinks, a jump, known knots) are known. We compare MA with ANS, which they did not consider, and with PSO and DE under an equal evaluation budget, with statistical tests over 30 runs. We also test the methods for structural bias.
+
+On the side of algorithm analysis, \citet{kononova2015} defined structural bias: an algorithm is structurally biased if it visits some parts of the search space more often than others for reasons that do not come from the objective function. They test it on an objective whose values are independent uniform random numbers. \citet{piotrowski2018} applied this test to ANS and found that ANS is structurally biased, more strongly when the parameter $n$ is large. The same study notes that the choice of $n$ is critical and is left open in the original ANS paper, and that the authors' MATLAB code of ANS contains a bound-handling rule and a restart mechanism that the paper does not describe.
+
+% =====================================================================
+\section{Problem formulation}\label{sec:problem}
+
+\subsection{Data}
+We observe $N$ points $(x_i,y_i)$, $i=1,\dots,N$, on an interval $[a,b]$, with
+\begin{equation}
+y_i = f(x_i) + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0,\sigma^2),
+\end{equation}
+where $f$ is unknown. In our experiments the $x_i$ are equally spaced on $[0,1]$.
+
+\subsection{Quadratic B-splines}
+Let $K$ interior knots $a<\tau_1<\dots<\tau_K<b$ be given. For degree $p=2$ we use the clamped knot vector
+\begin{equation}
+\mathbf{t} = (t_0,\dots,t_{K+5}) = (a,a,a,\tau_1,\dots,\tau_K,b,b,b),
+\end{equation}
+which defines $M=K+3$ B-spline basis functions. They are computed by the Cox--de Boor recursion~\cite{cox1972,deboor1972}:
+\begin{align}
+B_{j,0}(x) &= \begin{cases} 1, & t_j \le x < t_{j+1},\\ 0, & \text{otherwise},\end{cases}\\
+B_{j,p}(x) &= \frac{x-t_j}{t_{j+p}-t_j}\,B_{j,p-1}(x) + \frac{t_{j+p+1}-x}{t_{j+p+1}-t_{j+1}}\,B_{j+1,p-1}(x),
+\end{align}
+with the convention $0/0=0$; the last non-empty interval is closed at $x=b$. Each $B_{j,2}$ is a piecewise quadratic, is nonzero only on $[t_j,t_{j+3})$, and the basis functions sum to one on $[a,b]$~\cite{piegl1997}. For equally spaced knots $x_m$ with spacing $h$, the recursion gives the familiar closed form $B=\tfrac12 Q_m$ with
+\begin{equation}
+Q_m(x)=\frac{1}{h^2}
+\begin{cases}
+(x_{m+2}-x)^2-3(x_{m+1}-x)^2+3(x_m-x)^2, & x_{m-1}\le x\le x_m,\\
+(x_{m+2}-x)^2-3(x_{m+1}-x)^2, & x_m\le x\le x_{m+1},\\
+(x_{m+2}-x)^2, & x_{m+1}\le x\le x_{m+2},\\
+0, & \text{otherwise}.
+\end{cases}
+\end{equation}
+With free knots the spacing varies from interval to interval, so we evaluate the basis with the recursion. Our implementation agrees with the B-spline routine of SciPy to within $10^{-12}$ on all tested knot vectors.
+
+The spline is
+\begin{equation}
+s(x;\boldsymbol\tau,\mathbf c) = \sum_{j=0}^{K+2} c_j B_{j,2}(x).
+\end{equation}
+
+\subsection{Least squares for fixed knots}
+Let $\mathbf B(\boldsymbol\tau)\in\R^{N\times(K+3)}$ with entries $B_{ij}=B_{j,2}(x_i)$. For fixed knots the coefficients solve the linear least-squares problem
+\begin{equation}
+\mathbf c^*(\boldsymbol\tau) = \argmin_{\mathbf c}\ \lVert \mathbf B(\boldsymbol\tau)\,\mathbf c-\mathbf y\rVert_2^2 ,
+\end{equation}
+which we solve with an SVD-based solver (relative singular value cut-off $10^{-12}$). If $\mathbf B$ is rank deficient, the solver returns the minimum-norm solution, so the error is always finite. We count such cases; none occurred in our experiments. The objective of the optimiser is the sum of squared errors
+\begin{equation}
+\mathrm{SSE}(\boldsymbol\tau) = \lVert \mathbf B(\boldsymbol\tau)\,\mathbf c^*(\boldsymbol\tau)-\mathbf y\rVert_2^2 ,
+\qquad
+\mathrm{RMSE}=\sqrt{\mathrm{SSE}/N}.
+\end{equation}
+The coefficients are thus eliminated, and the metaheuristic searches only the $K$ knot positions.
+
+\subsection{Constraints and repair}
+The knots must be ordered and must not come too close to each other or to the ends of the interval. We require
+\begin{equation}
+a+\delta \le \tau_1,\qquad \tau_{k+1}-\tau_k\ge\delta\ (k=1,\dots,K-1),\qquad \tau_K\le b-\delta,
+\end{equation}
+with $\delta = 2(b-a)/(N-1)$, i.e.\ two data spacings. The optimisers work in the box $[a,b]^K$ and may produce any vector $\mathbf z$ in it. Before evaluation, $\mathbf z$ is mapped to a feasible knot vector by a repair operator: sort $\mathbf z$, clip it to $[a+\delta,b-\delta]$, enforce $\tau_k\ge\tau_{k-1}+\delta$ in a forward pass, and enforce $\tau_k\le\tau_{k+1}-\delta$ in a backward pass. The repaired vector is used only to compute the SSE; the optimiser keeps its own vector $\mathbf z$ (Baldwinian repair). We chose repair over a penalty because every evaluation then returns the error of a valid spline, and because a permutation of $\mathbf z$ gives the same spline. The feasible set is non-empty whenever $(K+1)\delta\le b-a$, which holds for all our settings.
+
+\subsection{Choice of the number of knots}
+In the main comparison $K$ is fixed for each test function. In a separate experiment we choose $K$ with the Bayesian information criterion~\cite{schwarz1978},
+\begin{equation}
+\mathrm{BIC}(K) = N\ln\!\left(\frac{\mathrm{SSE}_K}{N}\right) + q\ln N,\qquad q=(K+3)+K,
+\end{equation}
+where $q$ counts the coefficients and the free knots and $\mathrm{SSE}_K$ is the best error found with $K$ knots. We also report the Akaike criterion, $\mathrm{AIC}=N\ln(\mathrm{SSE}_K/N)+2q$. Information criteria were also used to choose the number of knots by \citet{yoshimoto2003} (BIC) and \citet{ulker2009} (AIC).
+
+% =====================================================================
+\section{The Mayfly Optimization Algorithm}
+
+MA~\cite{zervoudakis2020} keeps two populations of equal size, males $\mathbf x_i$ and females $\mathbf y_i$, with velocities $\mathbf v_i$. We implement the improved version (IMA) of Section~4.1 of the original paper, which adds a velocity limit, a gravity coefficient, damping of the dance and flight coefficients, and mutation of the offspring. The equations below are for minimisation; numbers in brackets refer to the equations of~\cite{zervoudakis2020}.
+
+\paragraph{Males.} A male that is worse than the global best moves towards its personal best $\mathbf p_i$ and the global best $\mathbf g$:
+\begin{equation}
+\mathbf v_i \leftarrow g\,\mathbf v_i + a_1 e^{-\beta r_p^2}(\mathbf p_i-\mathbf x_i) + a_2 e^{-\beta r_g^2}(\mathbf g-\mathbf x_i) \qquad [17]
+\end{equation}
+where $r_p=\lVert\mathbf x_i-\mathbf p_i\rVert$ and $r_g=\lVert\mathbf x_i-\mathbf g\rVert$ are Euclidean distances [10]. The best males perform a random nuptial dance,
+\begin{equation}
+\mathbf v_i \leftarrow \mathbf v_i + d\,\mathbf r,\qquad \mathbf r\sim U[-1,1]^D. \qquad [11]
+\end{equation}
+
+\paragraph{Females.} Female $i$ is attracted by male $i$ of the same rank if the male is better; otherwise she flies randomly:
+\begin{equation}
+\mathbf v_i \leftarrow
+\begin{cases}
+g\,\mathbf v_i + a_2 e^{-\beta r_{mf}^2}(\mathbf x_i-\mathbf y_i), & f(\mathbf y_i)>f(\mathbf x_i),\\
+g\,\mathbf v_i + fl\,\mathbf r, & \text{otherwise},
+\end{cases}\qquad [18]
+\end{equation}
+with $r_{mf}=\lVert\mathbf x_i-\mathbf y_i\rVert$. Each velocity component is limited to $|v_{ij}|\le V_{\max}=0.1\,(x_{\max}-x_{\min})$ [15--16], and positions are updated by $\mathbf x_i\leftarrow\mathbf x_i+\mathbf v_i$ [6] and $\mathbf y_i\leftarrow\mathbf y_i+\mathbf v_i$ [12].
+
+\paragraph{Mating and mutation.} Males and females are ranked by fitness, and the $k$-th best male mates with the $k$-th best female:
+\begin{equation}
+\mathbf o_1 = \mathbf L\odot\mathbf x + (1-\mathbf L)\odot\mathbf y,\qquad
+\mathbf o_2 = \mathbf L\odot\mathbf y + (1-\mathbf L)\odot\mathbf x, \qquad [14]
+\end{equation}
+where $\mathbf L$ is a random vector. A copy of a randomly chosen offspring is mutated, $\mathbf o'=\mathbf o+\sigma_m\,\mathcal N(0,1)$ [22]. The offspring are split at random into males and females, each population is merged with its new members, and the best individuals survive. The dance and flight coefficients decay geometrically, $d_t=d_0\,\delta^t$ and $fl_t=fl_0\,\delta^t$ [20--21].
+
+\paragraph{Unspecified details.} The paper leaves some details open. We took them from the authors' published MATLAB code, and only where the paper is silent: the number of offspring pairs, one random $L$ per dimension, a single mutant that perturbs $\lceil 0.1\,D\rceil$ randomly chosen variables, the rule that a male dances if its current cost is not worse than the global best cost, zero initial velocities, and the order females--males--mating within an iteration. Where the code and the paper disagree (for example in the distance used in the attraction terms and in the values of $d_0$, $fl_0$ and $\delta$), we follow the paper. The mutation step $\sigma_m$ is not given in the paper and was chosen by the common tuning procedure (Section~\ref{sec:setup}). Algorithm~\ref{alg:ma} summarises the method.
+
+\begin{algorithm}[t]
+\caption{Mayfly Optimization Algorithm (IMA variant), as implemented.}\label{alg:ma}
+\begin{algorithmic}[1]
+\State initialise males $\mathbf x_i$ and females $\mathbf y_i$ uniformly in the box, $\mathbf v_i=\mathbf 0$; evaluate; set $\mathbf p_i$, $\mathbf g$
+\While{evaluation budget not exhausted}
+  \For{each female $i$} update $\mathbf v_i$ by [18], limit it, move, clip to the box, evaluate \EndFor
+  \For{each male $i$}
+    \If{$f(\mathbf x_i)>f(\mathbf g)$} update $\mathbf v_i$ by [17] \Else\ nuptial dance [11] \EndIf
+    \State limit $\mathbf v_i$, move, clip, evaluate; update $\mathbf p_i$ and $\mathbf g$
+  \EndFor
+  \State rank males and females; mate pairs by rank [14]; evaluate offspring
+  \State mutate one offspring [22]; evaluate it
+  \State split offspring randomly into males and females; keep the best $N_p$ of each sex
+  \State $d\leftarrow d\,\delta$, $fl\leftarrow fl\,\delta$
+\EndWhile
+\State \Return $\mathbf g$
+\end{algorithmic}
+\end{algorithm}
+
+% =====================================================================
+\section{Across Neighborhood Search}
+
+ANS~\cite{wu2016} keeps a population of $m$ individuals with current positions $\mathbf{pos}_i$ and a collection of superior solutions. As in the original experiments, the number of superior solutions equals $m$ and $\mathbf r_i$ is the best position individual $i$ has found so far. In every generation, for each individual a set $\mathcal N_i$ of $n$ dimensions is drawn at random ($1\le n\le D$). In the dimensions of $\mathcal N_i$ the individual searches around another superior solution; in the other dimensions it searches around its own:
+\begin{equation}
+pos_{id} \leftarrow
+\begin{cases}
+r_{gd} + G(0,\sigma^2)\,\lvert r_{gd}-pos_{id}\rvert, & d\in\mathcal N_i,\\
+r_{id} + G(0,\sigma^2)\,\lvert r_{id}-pos_{id}\rvert, & d\notin\mathcal N_i,
+\end{cases}
+\end{equation}
+where $g\ne i$ is drawn at random for each selected dimension and $G(0,\sigma^2)$ is a Gaussian random number. The new position always replaces the old one, while $\mathbf r_i$ is replaced only if the new position is better. The paper uses $m=20$ and $\sigma=0.5$. It does not give a default for $n$, because the best value is problem dependent; we choose $n$ with the common tuning procedure. The paper does not specify bound handling; we clip positions to the box, as for all other methods. Unlike the authors' MATLAB code described by \citet{piotrowski2018}, our implementation has no restart mechanism, since the paper does not describe one. Algorithm~\ref{alg:ans} gives the method.
+
+\begin{algorithm}[t]
+\caption{Across Neighborhood Search, as implemented (Algorithm 1 of~\cite{wu2016}).}\label{alg:ans}
+\begin{algorithmic}[1]
+\State initialise $\mathbf{pos}_i$ uniformly in the box, $i=1,\dots,m$; evaluate; $\mathbf r_i\leftarrow\mathbf{pos}_i$
+\While{evaluation budget not exhausted}
+  \For{$i=1,\dots,m$}
+    \State draw a set $\mathcal N_i$ of $n$ distinct dimensions
+    \For{$d=1,\dots,D$}
+      \If{$d\in\mathcal N_i$} draw $g\ne i$; $pos_{id}\leftarrow r_{gd}+G(0,\sigma^2)\lvert r_{gd}-pos_{id}\rvert$
+      \Else\ $pos_{id}\leftarrow r_{id}+G(0,\sigma^2)\lvert r_{id}-pos_{id}\rvert$
+      \EndIf
+    \EndFor
+    \State clip $\mathbf{pos}_i$ to the box; evaluate
+    \If{$f(\mathbf{pos}_i)<f(\mathbf r_i)$} $\mathbf r_i\leftarrow\mathbf{pos}_i$ \EndIf
+  \EndFor
+\EndWhile
+\State \Return the best $\mathbf r_i$
+\end{algorithmic}
+\end{algorithm}
+
+% =====================================================================
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Test functions.} Table~\ref{tab:testcases} lists the five test functions. They are our own definitions, chosen to cover different features:
+\begin{align*}
+F_1(x) &= \frac{1}{1+25(2x-1)^2} && \text{(smooth, Runge-type)},\\
+F_2(x) &= e^{-5|x-0.4|} + 0.8\max(0,x-0.75) && \text{(kinks at } 0.4 \text{ and } 0.75),\\
+F_3(x) &= \sin(2\pi x) + \mathbf 1[x\ge0.6] && \text{(jump at } 0.6),\\
+F_4(x) &= \sin(6\pi x^2) && \text{(chirp)},\\
+F_5(x) &= \text{quadratic spline, knots } (0.15,0.35,0.60,0.80) && \text{(known knots)},
+\end{align*}
+where $F_5$ has coefficients $(0,1.2,-0.4,0.9,0.2,1.0,0.1)$. Each function is sampled at $N=200$ equally spaced points on $[0,1]$, and Gaussian noise with standard deviation $\sigma=0.05\,(\max f-\min f)$ is added with a fixed seed per function, so all algorithms see the same data. Table~\ref{tab:testcases} also gives three reference values: the SSE with $K$ equally spaced knots, the expected SSE $(N-K-3)\sigma^2$ of a spline that matched $f$ exactly, and the best and worst results of 30 Nelder--Mead runs from random starts. The last column counts the distinct local minima those runs reached (final SSE values grouped in bins of about 1\%), which shows that every problem is multimodal.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Test cases. $\sigma$: noise standard deviation; uniform: SSE with equally spaced knots; noise: $(N-K-3)\sigma^2$, the expected SSE of an exact model; true: SSE at the true knots ($F_5$ only); NM: best and worst SSE of 30 Nelder--Mead runs and number of distinct minima found.}\label{tab:testcases}
+\fittab{testcases}
+\end{table}
+
+\paragraph{Algorithms and parameters.} Besides MA and ANS we use two classical baselines. PSO is the global-best variant~\cite{kennedy1995} with an inertia weight~\cite{shi1998}, which we decrease linearly from 0.9 to 0.4 over the budget, a velocity limit and clipping to the box. DE is the DE/rand/1/bin scheme~\cite{storn1997} with generational replacement. PSO and DE use 40 individuals, the same total population as MA (20 males and 20 females); ANS uses $m=20$ as in its paper. All methods use the same bound handling (clipping) and the same uniform initialisation.
+
+\paragraph{Common tuning procedure.} Parameters that the original papers do not fix were selected in the same way for every method. Each method received three candidate settings, the first being the published default or our provisional value. Each candidate was run 10 times on a separate tuning function $F_0(x)=0.6\,e^{-((x-0.3)/0.05)^2}+0.4\tanh(20(x-0.7))+0.3x$ with $K=8$, which is not used in the comparison, with the same budget as the main study. The candidate with the lowest median SSE was kept. Table~\ref{tab:tuning} shows the candidates and the results, and Table~\ref{tab:params} the final parameters.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Common tuning on $F_0$ (10 runs, 20{,}000 NFE). The selected candidate is in bold.}\label{tab:tuning}
+\fittab{tuning}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Parameters used in the comparison. ``(tuned)'' marks values chosen by the common tuning procedure; all others are the published defaults ($D$: problem dimension $=K$).}\label{tab:params}
+\fittab{params}
+\end{table}
+
+\paragraph{Check of the MA implementation.} Because MA has many details, we checked our implementation against the original paper. On the 50-dimensional Sphere function with the paper's budget (95{,}000 evaluations), our paper-faithful version reached a mean of $8.75\times10^{-6}$ and a median of $9.36\times10^{-9}$ over 5 runs (Table~\ref{tab:marepro}). The original paper reports a mean of $1.1777\times10^{-7}$ and a median of $2.9511\times10^{-10}$ over 50 runs. Our values are higher, but of the same nature: the method converges on this function, and the mean is dominated by one poor run. The variant with all settings of the authors' code reached $2.88\times10^{-14}$. These differences show how much MA depends on details that the paper does not fix.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Check of the MA implementation ($D=50$, 95{,}000 NFE, 5 runs). D1--D5: one setting of the authors' code at a time, all others as in the paper.}\label{tab:marepro}
+\fittab{ma_repro}
+\end{table}
+
+\paragraph{Protocol.} Each method was run 30 times on each test function with seeds 1000--1029 (the same seeds for every method) and a budget of 20{,}000 objective evaluations (NFE). The budget is enforced exactly: the evaluation that would exceed it stops the run. We record the final SSE, the best-so-far SSE every 50 evaluations, the final knots and the run time. A run counts as a ``hit'' if its SSE is within a relative $10^{-6}$ of the best SSE found by any run on that function.
+
+\paragraph{Statistics.} For each function and each pair of methods we apply the two-sided Wilcoxon rank-sum test~\cite{wilcoxon1945} to the 30 final SSE values, with Holm's correction~\cite{holm1979} over the six pairs and $\alpha=0.05$. A significant difference is a win ($+$) for the method with the lower median, otherwise the result is a tie ($=$). The rank-sum test is used because the runs of different methods are independent samples. Runs often end at the same solution, so SSE values are rounded to nine significant digits before ranking and the tie-corrected form of the test is used; otherwise floating-point differences of about $10^{-16}$ would be ranked. Across functions we apply the Friedman test~\cite{friedman1937,derrac2011} to the mean SSE of the five functions. With only five blocks this test has low power, so we also report it over the 150 (function, run index) blocks as a secondary view.
+
+\paragraph{Structural bias.} Following \citet{kononova2015} and \citet{piotrowski2018}, each method minimised an objective $f(\mathbf z)\sim U(0,1)$, drawn anew at every evaluation, on $[0,1]^6$ with the main budget, 1000 times. An unbiased method should then leave its final best points uniformly distributed. For each coordinate a one-sample Kolmogorov--Smirnov test against $U(0,1)$ is applied at $\alpha=0.05$, and we count the rejections; with 6 tests about $0.3$ rejections are expected by chance. We also record where all sampled points fall.
+
+\paragraph{Error to the true function.} The methods minimise the SSE on noisy data. Because the noise-free function $f$ is known here, we also report the true error of the fitted spline $s$, $E=\big(\frac1N\sum_{i=1}^{N}(s(x_i)-f(x_i))^2\big)^{1/2}$. No method uses $E$ during the search.
+
+\paragraph{Effect size.} A small $p$-value does not say how large a difference is. For each pair we therefore give the $A$ measure of \citet{vargha2000}, $A_{12}=P(X_1<X_2)+\frac12P(X_1=X_2)$, where $X_1$ and $X_2$ are the final SSE values of a run of the first and the second method. It is the chance that the first method ends with the lower SSE; 0.5 means no difference.
+
+\paragraph{Noise levels, choice of $K$ and larger budgets.} Three further experiments use the same parameters without new tuning. In the first, each test function is sampled with noise of $\sigma=2\%$, 5\% and 10\% of its range and with 10 new noise realisations per level. This gives 150 data sets, and each method runs 30 times on each of them with 20{,}000 evaluations (18{,}000 runs). The data sets are independent blocks, so we compare the medians over the 30 runs with the Friedman test and with Wilcoxon signed-rank tests~\cite{wilcoxon1945} on the logarithm of the ratio, Holm-corrected over the six pairs. The second experiment repeats the first on the same 150 data sets, but with $K$ chosen by BIC (Section~\ref{sec:problem}) for each data set. For this, all methods are run 5 times for every $K=2,\dots,14$, and the $K$ with the lowest BIC, computed from the lowest SSE of all methods, is used for all of them. The comparison is then made with 30 new runs per method. In the third experiment the budget on $F_4$ is raised to 50{,}000, 100{,}000 and 200{,}000 evaluations, with 100 runs per method and budget.
+
+\paragraph{GPU implementation.} These experiments need more than $1.6\times10^{9}$ evaluations. We ported the objective and the four methods to CUDA, where one GPU thread carries out one complete run, and ran them on an NVIDIA GeForce RTX 2070 SUPER; the 18{,}000 runs of the first experiment took less than two minutes. The port follows the same rules but uses another random number generator, so runs agree in distribution and not number by number. We checked this with 300 GPU runs per method on the five data sets of the main study: none of the 20 rank-sum tests against the 30 original runs was significant after Holm's correction (smallest corrected $p=0.53$). All final SSE values of the GPU runs were recomputed with the original code. The main study itself was run on the CPU.
+
+\paragraph{Implementation.} Apart from the CUDA kernels, everything is written in Python with NumPy, SciPy, Matplotlib and pandas. The command \texttt{python experiments/run\_all.py} runs the unit tests, the tuning, all experiments, and produces every figure and table of this paper.
+
+% =====================================================================
+\section{Results}
+
+\subsection{Solution quality}
+Table~\ref{tab:summary} gives the statistics of the final SSE. All 600 runs used exactly 20{,}000 evaluations, and the design matrix was never rank deficient. Figure~\ref{fig:fits} shows the best fit for each function, and Figure~\ref{fig:box} the distribution of the 30 results.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Final SSE over 30 runs (20{,}000 NFE). Bold: lowest median and lowest mean for each function. Hit: share of runs within a relative $10^{-6}$ of the best SSE known for that function. Time: mean wall-clock time per run with 12 runs in parallel.}\label{tab:summary}
+\fittab{summary}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{fits.pdf}
+\caption{Noisy data, true function and the best spline found for each test function. Red ticks: fitted knots; triangles: true knots of $F_5$. ``best'' lists the methods that reached this SSE.}\label{fig:fits}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{boxplots.pdf}
+\caption{Final SSE of 30 runs for each method and test function.}\label{fig:box}
+\end{figure}
+
+The picture differs between the functions. On $F_1$, PSO found the best known solution in 73\% of the runs and had the lowest median. On $F_2$, DE had the lowest mean and median, but it never reached the best known value 0.382754; ANS reached it in 43\% of the runs. On $F_3$, MA and ANS had the best known value as their median, with hit rates of 73\% and 87\%, while DE had the lowest mean because its results vary very little (standard deviation $4.3\times10^{-5}$). On the chirp $F_4$, the hardest case with $K=12$, ANS had the lowest mean and median and was the only method that found the best known solution (in one run). On $F_5$, MA, ANS and PSO returned the same SSE, 0.341073, in all 30 runs, while DE did not reach it within the budget.
+
+Table~\ref{tab:wilcoxon} gives the pairwise tests. ANS was significantly worse than another method only once, against PSO on $F_1$; over all functions it had 6 wins, 8 ties and 1 loss. MA had the most losses (3 wins, 3 ties, 9 losses), and PSO and DE were balanced (6/5/4 and 5/4/6). Table~\ref{tab:friedman} shows the Friedman ranks. On the mean SSE of the five functions ANS and DE share the best average rank (2.00), followed by PSO (2.60) and MA (3.40), but the test is not significant ($p=0.2304$). Over the 150 (function, run) blocks ANS is first and MA last, and the differences are significant ($p=4.8\times10^{-8}$); as explained above, this second view is only indicative.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Pairwise Wilcoxon rank-sum tests (Holm-corrected $p$ in brackets). $+$: the first method of the pair is significantly better, $-$: significantly worse, $=$: no significant difference ($\alpha=0.05$).}\label{tab:wilcoxon}
+\fittab{wilcoxon_pairs}
+\par\medskip
+Wins/ties/losses of the row method against the column method over the five functions:\par\smallskip
+\fittab{wilcoxon_wtl}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Friedman test: average ranks (lower is better), statistic and $p$-value.}\label{tab:friedman}
+\fittab{friedman}
+\end{table}
+
+Table~\ref{tab:effect} adds the effect sizes. Many of them are close to 0 or 1, so the order of two methods is often clear. The size of the differences is small, however: the largest and the smallest median SSE differ by between 0.5\% on $F_5$ and 2.6\% on $F_4$.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Effect size $A_{12}$ on the final SSE: chance that a run of the first method ends with a lower SSE than a run of the second. In brackets: result of the test in Table~\ref{tab:wilcoxon}.}\label{tab:effect}
+\fittab{effect}
+\end{table}
+
+\subsection{Error to the true function}
+Table~\ref{tab:trueerr} compares the fits of the main study with the noise-free functions. All methods are far better than equally spaced knots: the median true error falls by a factor of at least 1.4 ($F_1$) and up to 7.0 ($F_5$). Among the methods, the order is not that of the SSE. MA has the lowest median true error on $F_1$, although its SSE is the highest there, and PSO has the lowest on $F_3$ and $F_4$. On $F_1$ to $F_4$ the rank correlation $\rho$ between SSE and true error over the 120 runs is negative ($-0.28$ to $-0.77$): runs with a lower SSE tend to lie further from the true function. Only on $F_5$, where $K$ is the true number of knots, is it positive ($0.33$).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Error to the true function, main study. Uniform: equally spaced knots; methods: median of 30 runs (lowest in bold); lowest SSE: true error of the fit with the lowest SSE of all runs; best run: lowest true error of all runs; $\rho$: Spearman correlation between SSE and true error over the 120 runs.}\label{tab:trueerr}
+\fittab{true_error}
+\end{table}
+
+\subsection{Noise levels}
+Table~\ref{tab:noise} gives the results on the 150 data sets. On the SSE the picture of the main study is confirmed. ANS has the best mean rank at every noise level (1.82 overall), followed by PSO (2.31), DE (2.75) and MA (3.12). Over all data sets ANS is significantly better than each other method and MA significantly worse; only PSO and DE do not differ. In the tests on single data sets ANS is not free of losses, but it has only 28 in 450 comparisons, against 230 for MA. Table~\ref{tab:excess} shows where the differences arise: on $F_4$ every method stays 2--9\% above the best SSE found, and ANS is the closest at all noise levels; on $F_5$ MA, ANS and PSO reach the best SSE in the median at all levels.
+
+On the true error the order changes. MA has the best mean rank (2.03), followed by PSO (2.40), ANS (2.50) and DE (3.07), and over all data sets MA is significantly better than each of the others. This advantage comes from the noisier data: at 2\% noise MA and ANS have the same mean rank (2.20), and at 10\% MA has 1.83 against 2.67. It also comes mostly from $F_4$, and it is small, as the median true error of MA is equal to that of ANS and PSO on 49 and 37 of the 150 data sets. The last column of Table~\ref{tab:excess} points to a likely reason. At 10\% noise the correlation between SSE and true error is clearly negative on $F_1$ to $F_4$ ($-0.58$ to $-0.70$), which suggests that a better minimiser fits more of the noise. At 2\% noise the sign is mixed, and on $F_5$ it is positive at every level.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Noise study: mean ranks of the four methods (lower is better) and Friedman $p$-value; 50 data sets per noise level. Below: wins/ties/losses in rank-sum tests on the SSE of the single data sets (Holm-corrected, $\alpha=0.05$; 150 comparisons per method and level).}\label{tab:noise}
+\fittab{noise}
+\par\medskip
+\fittab{noise_wtl}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Noise study: median excess (in \%) of the median SSE over the best SSE found on the same data set, and Spearman correlation $\rho$ between SSE and true error over the runs of a data set (median of 10 data sets).}\label{tab:excess}
+\fittab{noise_excess}
+\end{table}
+
+\subsection{Number of knots chosen by BIC}
+Table~\ref{tab:bicchange} shows the numbers of knots that BIC selects on the 150 data sets. They tend to fall as the noise grows, and at 10\% noise they are clearly smaller than the fixed values (6 for $F_1$ to $F_3$, 12 for $F_4$); on $F_5$ the true value 4 is the median at every level. With these $K$ the true error at 10\% noise drops by 12.4\% for ANS, 10.4\% for PSO and 14.0\% for DE in the median. The change for MA (3.8\%) is not significant. At 2\% noise no method changes significantly.
+
+Table~\ref{tab:noisebic} repeats the comparison of the methods. The lead of MA on the true error is gone: the mean ranks are 2.18 for ANS, 2.30 for PSO and 2.31 for MA, and the differences between these three are not significant over all data sets. DE is last (3.22) and significantly worse than each of them. On the SSE ANS still has the best mean rank (2.04) and only 10 losses in 450 comparisons. The problems have also become easier: on 110 of the 150 data sets MA and ANS have the same median SSE. The negative correlation between SSE and true error has vanished as well. Its median over the 10 data sets of a function and noise level, which was as low as $-0.70$ with the fixed $K$, is now at least $-0.02$ (data sets on which all runs end at the same solution are left out).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Noise study with $K$ chosen by BIC. Left: chosen $K$, median and range over 10 data sets. Right: median change of the true error compared with the fixed $K$ (negative: closer to the true function); *: significant in a signed-rank test over the 50 data sets (Holm-corrected over the four methods, $\alpha=0.05$).}\label{tab:bicchange}
+\fittab{noise_bic_change}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Noise study with $K$ chosen by BIC; layout as in Table~\ref{tab:noise}.}\label{tab:noisebic}
+\fittab{noise_bic}
+\par\medskip
+\fittab{noise_bic_wtl}
+\end{table}
+
+\subsection{Larger budgets on the chirp}
+Table~\ref{tab:budget} and Figure~\ref{fig:extra}(a) show what a larger budget changes on $F_4$. MA does not profit at all: its median SSE is 1.5306 with 20{,}000 evaluations and 1.5316 with 200{,}000, and it never reaches the best known solution. ANS improves only slightly, from 1.4697 to 1.4628. PSO and DE gain the most. ANS is significantly better than every other method up to 100{,}000 evaluations; with 200{,}000 the median of DE is lower (1.4592) and the difference to ANS is no longer significant ($p=0.23$). ANS is still the method that finds the best known solution most often, but only in 6--10\% of the runs. The best known SSE of the main study, 1.441820, was not improved in any of the 1{,}600 runs.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{$F_4$ with larger budgets, 100 runs per method and budget. Bold: lowest median.}\label{tab:budget}
+\fittab{budget}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{extra.pdf}
+\caption{(a) Final SSE on $F_4$ for four budgets: median and inter-quartile range of 100 runs. (b) Mean ranks over the 150 data sets of the noise study: on the SSE and on the error to the true function with fixed $K$, and on the error with $K$ chosen by BIC.}\label{fig:extra}
+\end{figure}
+
+\subsection{Convergence}
+Figure~\ref{fig:conv} shows the median best-so-far error above the best known SSE. The four methods behave very differently. MA improves fastest at the start and reaches 0.1\% of its final median error after at most 950 evaluations on $F_1$, $F_2$, $F_3$ and $F_5$; after that it hardly changes. ANS needs about 1{,}300--2{,}450 evaluations for the same on $F_1$, $F_3$ and $F_5$ (6{,}150 on $F_2$) and stops at a better level. PSO and DE improve slowly and are still improving at the end of the budget: DE reaches 0.1\% of its final median only after 6{,}650 to 19{,}650 evaluations, and PSO after 8{,}400 to 19{,}350. This is consistent with the hit rates: DE never stopped at the best known solution, but its final results are close to each other. On $F_4$ none of the methods has converged within 20{,}000 evaluations.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{convergence.pdf}
+\caption{Convergence: median of 30 runs of the best-so-far SSE minus the best known SSE; bands show the inter-quartile range. Log scale; values below $10^{-7}$ are drawn at $10^{-7}$.}\label{fig:conv}
+\end{figure}
+
+\subsection{Knot positions}
+Figure~\ref{fig:knots} shows where the final knots of the 30 runs lie. On $F_3$ all methods put knots close to the jump at $x=0.6$, and on $F_2$ near the kink at $x=0.4$. On $F_5$, MA, ANS and PSO find the same knots in every run. Table~\ref{tab:f5} compares them with the true knots: the mean absolute error is 0.00963 and the largest error is 0.0133. The true knots do not give the lowest SSE on noisy data (Table~\ref{tab:testcases}: 0.3551 at the true knots against 0.341073 found), so a small offset is expected. DE spreads its knots more widely, in line with its 30 different final solutions per function.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{knot_hist.pdf}
+\caption{Histograms of the final knot positions (30 runs $\times$ $K$ knots) for each function and method. Dotted lines: kinks of $F_2$ and jump of $F_3$; dashed lines: true knots of $F_5$.}\label{fig:knots}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{$F_5$: distance of the found knots from the true knots (MAE: mean absolute error over the 4 knots).}\label{tab:f5}
+\fittab{f5_knots}
+\end{table}
+
+\subsection{Structural bias}
+Table~\ref{tab:bias} and Figure~\ref{fig:bias} give the results on the objective without information. For all four methods the hypothesis of uniform final positions is rejected for 6 of 6 coordinates, so all of them are structurally biased in this setting. The type of bias differs. MA concentrates its search in the middle of the box: 76.9\% of all sampled coordinates fall into $[0.25,0.75]$, which would contain 50\% under uniform sampling, and only 0.1\% lie on the bounds. PSO does the opposite: 45.0\% of its samples lie exactly on the bounds, most likely because large velocities are cut off by the clipping. ANS and DE are closer to uniform inside the box, but 15.7\% and 15.2\% of their samples lie on the bounds. The result for ANS agrees with \citet{piotrowski2018}, who found structural bias in ANS with a different dimension, budget and bound handling.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Structural bias test ($f\sim U(0,1)$, $D=6$, 1000 runs, 20{,}000 NFE). KS rej.: coordinates for which uniformity of the final best positions is rejected ($\alpha=0.05$). Centre: share in $[0.25,0.75]$ (0.5 if uniform). Bound: share exactly on a bound.}\label{tab:bias}
+\fittab{bias}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{bias.pdf}
+\caption{Structural bias test ($f\sim U(0,1)$, $D=6$, 1000 runs, 20{,}000 NFE). Top: density of all sampled coordinates (log scale). Bottom: density of the final best coordinates. The dashed line is the uniform density.}\label{fig:bias}
+\end{figure}
+
+\subsection{Number of knots}
+Table~\ref{tab:bic} and Figure~\ref{fig:bic} show the choice of $K$ by BIC and AIC with 5 runs per method and value of $K=2,\dots,14$. For $F_5$, BIC selects $K=4$, the true number of knots. For the other functions BIC selects fewer knots than we used in the main comparison (for example $K=6$ instead of 12 for $F_4$), and AIC selects more knots than BIC in every case. All four methods lead to the same BIC choice.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Number of interior knots: value used in the main study and values chosen by BIC and AIC.}\label{tab:bic}
+\fittab{bic}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{bic.pdf}
+\caption{BIC as a function of the number of interior knots, using the lowest SSE over all methods and runs (5 runs per method and $K$). Dotted line: $K$ used in the main comparison; circle: minimum BIC.}\label{fig:bic}
+\end{figure}
+
+% =====================================================================
+\section{Discussion}
+
+\paragraph{Exploration and exploitation.} The convergence curves show the trade-off clearly. MA exploits early. Its attraction terms and the survival of only the best males and females after mating probably explain why the population contracts so quickly. On the knot problem this gives a good solution after about a thousand evaluations, but the population then has little diversity left, and the decaying dance and flight coefficients add little new exploration. ANS samples around the best positions with a step proportional to the distance between the current and the superior solution, so its step size shrinks as the population converges. In our runs this was enough to keep improving for longer than MA, and it gave the best results on the chirp, where many local minima exist. DE keeps the most diversity: every run ended at a different solution, which made it slow but consistent.
+
+\paragraph{A lower SSE is not always a better fit.} The methods are compared as minimisers of the SSE, and in this role ANS is the best and MA the worst. The purpose of a fit, however, is to recover the function behind the data. With more knots than the data support, the additional freedom is used to follow the noise, and a method that searches better does this more thoroughly. The early stagnation of MA then works in its favour. The study with $K$ chosen by BIC supports this explanation: with fewer knots the lead of MA disappears, the true error of ANS, PSO and DE falls at high noise, and a lower SSE no longer goes with a larger true error. The good rank of MA with fixed $K$ should therefore not be read as a strength of its search. The number of knots has to be controlled before a stronger optimiser can pay off, and once it is controlled, MA, ANS and PSO often find the same solution. The differences between the methods are also small compared with the gain over equally spaced knots.
+
+\paragraph{Parameter sensitivity.} The tuning results (Table~\ref{tab:tuning}) show that MA was insensitive to its mutation step on $F_0$: the three medians differ by less than 0.4\%. ANS was sensitive to $n$: the middle value $n=\lceil D/2\rceil$ was clearly worse than $n=1$ and $n=D$. This matches the observation of \citet{piotrowski2018} that $n$ is an important and hard-to-choose parameter. PSO profited from a larger velocity limit, and DE from a low crossover rate. The MA reproduction check (Table~\ref{tab:marepro}) also shows that MA is sensitive to details that are not fixed in its paper; between variants the mean error changed by orders of magnitude on Sphere and by a factor of about four on Rastrigin.
+
+\paragraph{Structural bias.} The bias test helps to read the main results. The knot problem has its interesting regions inside the interval, so a method that avoids the bounds, as MA does, is not penalised by its bias here; a method that collects samples on the bounds, as PSO does, may waste part of its budget on knots that the repair operator moves anyway. The bias also means that a method may look good or bad partly because of where the optimum lies, not only because of its search rules. Our bias results depend on the bound handling, which was clipping for all methods; with another rule, such as random re-sampling, the picture could change.
+
+\paragraph{Limitations.} The study has several limitations. We used five one-dimensional test functions with Gaussian noise and one sample size, and no measured data, so the results may not carry over to other data. The number of knots was fixed in the main comparison, and the BIC scans used only 5 runs per setting. BIC was computed from the best result of all four methods, so a user of a single method may obtain another $K$. On $F_4$ even 200{,}000 evaluations did not lead any method reliably to the best known solution. The parameters were tuned for 20{,}000 evaluations and one noise level and were kept for the other settings. Each method was tuned with only three candidate settings on one function. MA and ANS were implemented from their papers; some details of MA had to be taken from the authors' code, and other choices could give different results. Run times were measured with 12 runs in parallel and compare the methods only roughly. Finally, the second Friedman view treats run indices as blocks although the runs are not paired.
+
+% =====================================================================
+\section{Conclusion}
+
+We compared MA and ANS, with PSO and DE as baselines, on free-knot quadratic B-spline approximation of noisy data under an equal budget and a common tuning procedure. ANS had the best record in the pairwise tests, with a single significant loss, and gave the best median on the hardest test function. MA was the fastest at the start but stagnated early and had the most significant losses. PSO and DE were in between: PSO was best on the smooth function, and DE gave very consistent but not quite optimal results. On the spline with known knots, three of the methods found the same solution in every run, close to the true knots, and BIC recovered the true number of knots. All four methods were structurally biased, in different directions. The Friedman test over the five functions was not significant, but the study on 150 data sets with three noise levels confirmed the order: ANS was the best minimiser of the SSE and MA the worst. A tenfold budget on the hardest function did not help MA, while DE caught up with ANS. The error to the noise-free function gave a different order, with MA first, most likely because the fits with a lower SSE followed the noise more closely when the number of knots was larger than needed. With the number of knots chosen by BIC this lead disappeared, and MA, ANS and PSO did not differ significantly. For practical knot placement we therefore recommend to choose the number of knots with a criterion such as BIC first; as the optimiser, ANS was the most reliable method for the SSE, but this choice mattered less. Future work could use measured data, choose the number of knots inside the optimisation, and test other bound-handling rules.
+
+% =====================================================================
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

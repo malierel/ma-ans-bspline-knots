@@ -1,0 +1,71 @@
+function,variant,seed,best_f
+Sphere,paper (default),0,2.5758723032111652e-09
+Sphere,paper (default),1,4.3682888593542775e-05
+Sphere,paper (default),2,5.539384560421713e-10
+Sphere,paper (default),3,4.080346289604964e-08
+Sphere,paper (default),4,9.362639282743439e-09
+Sphere,D1 componentwise distance,0,1.5640162761775577e-11
+Sphere,D1 componentwise distance,1,2.928709778871273e-11
+Sphere,D1 componentwise distance,2,1.1875705930486357e-10
+Sphere,D1 componentwise distance,3,3.923372547307473e-10
+Sphere,D1 componentwise distance,4,1.1418991943172153e-10
+Sphere,D2 dance with g,0,1.4201848955825693e-08
+Sphere,D2 dance with g,1,8.222071670984545e-08
+Sphere,D2 dance with g,2,1.5364813712481485e-09
+Sphere,D2 dance with g,3,1.0585493078029195e-08
+Sphere,D2 dance with g,4,5.594441627853262e-07
+Sphere,"D3 code d, fl, damping",0,4.425131982784335e-16
+Sphere,"D3 code d, fl, damping",1,2.1564599833318435e-15
+Sphere,"D3 code d, fl, damping",2,6.333353754898732e-14
+Sphere,"D3 code d, fl, damping",3,2.7728035863184198e-14
+Sphere,"D3 code d, fl, damping",4,7.254924932972753e-14
+Sphere,D4 code mut_rate 0.01,0,5.250923639737618e-10
+Sphere,D4 code mut_rate 0.01,1,6.126464776607512e-11
+Sphere,D4 code mut_rate 0.01,2,1.9938126652823943e-11
+Sphere,D4 code mut_rate 0.01,3,3.0530983887226385e-09
+Sphere,D4 code mut_rate 0.01,4,6.457202209223572e-11
+Sphere,D5 ordered split,0,9.629294975989178e-07
+Sphere,D5 ordered split,1,1.8234004440110522e-08
+Sphere,D5 ordered split,2,0.0006037288466914416
+Sphere,D5 ordered split,3,2.105983444038111e-10
+Sphere,D5 ordered split,4,5.1149467963786685e-06
+Sphere,authors' code (D1-D5),0,7.841298412967887e-16
+Sphere,authors' code (D1-D5),1,1.2472033962287486e-14
+Sphere,authors' code (D1-D5),2,4.213892718025183e-14
+Sphere,authors' code (D1-D5),3,1.271837957996469e-16
+Sphere,authors' code (D1-D5),4,8.869709444154866e-14
+Rastrigin,paper (default),0,99.49574947651575
+Rastrigin,paper (default),1,38.80339521162057
+Rastrigin,paper (default),2,60.69243753272468
+Rastrigin,paper (default),3,38.80340605831293
+Rastrigin,paper (default),4,53.72802850094325
+Rastrigin,D1 componentwise distance,0,39.7983471760441
+Rastrigin,D1 componentwise distance,1,52.732787754249784
+Rastrigin,D1 componentwise distance,2,54.722712875607385
+Rastrigin,D1 componentwise distance,3,61.68739604244922
+Rastrigin,D1 componentwise distance,4,46.763045456937675
+Rastrigin,D2 dance with g,0,99.49574940522274
+Rastrigin,D2 dance with g,1,41.78825684241252
+Rastrigin,D2 dance with g,2,54.72269268310566
+Rastrigin,D2 dance with g,3,39.79834717181296
+Rastrigin,D2 dance with g,4,39.79834213380934
+Rastrigin,"D3 code d, fl, damping",0,63.67733431360017
+Rastrigin,"D3 code d, fl, damping",1,31.83868478916702
+Rastrigin,"D3 code d, fl, damping",2,39.79833709463708
+Rastrigin,"D3 code d, fl, damping",3,29.84877171279959
+Rastrigin,"D3 code d, fl, damping",4,35.818510941903355
+Rastrigin,D4 code mut_rate 0.01,0,13.994080451407854
+Rastrigin,D4 code mut_rate 0.01,1,11.939621181527627
+Rastrigin,D4 code mut_rate 0.01,2,18.904217518357427
+Rastrigin,D4 code mut_rate 0.01,3,17.11055270338221
+Rastrigin,D4 code mut_rate 0.01,4,8.954626570028552
+Rastrigin,D5 ordered split,0,46.76305553211415
+Rastrigin,D5 ordered split,1,82.58146570825949
+Rastrigin,D5 ordered split,2,89.54618916402802
+Rastrigin,D5 ordered split,3,46.763030831982235
+Rastrigin,D5 ordered split,4,38.803362927544015
+Rastrigin,authors' code (D1-D5),0,9.949590583841143
+Rastrigin,authors' code (D1-D5),1,11.939562174087825
+Rastrigin,authors' code (D1-D5),2,16.91430397502296
+Rastrigin,authors' code (D1-D5),3,20.54213936571972
+Rastrigin,authors' code (D1-D5),4,18.90421704721757

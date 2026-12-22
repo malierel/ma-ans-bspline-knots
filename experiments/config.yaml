@@ -1,0 +1,69 @@
+# Experiment configuration. All results/figures are produced from this file by
+#   python experiments/run_all.py
+budget_nfe: 20000          # function evaluations per run (all algorithms)
+trace_every: 50            # convergence trace checkpoint interval (NFE)
+n_jobs: -1                 # joblib workers (-1 = all cores)
+
+data:
+  N: 200
+  noise_ratio: 0.05        # sigma_noise = ratio * (max f - min f)
+
+main:
+  runs: 30
+  seed_base: 1000          # seed of run r = seed_base + r (same seeds for every algorithm)
+
+tuning:
+  runs: 10
+  seed_base: 10000         # disjoint from the main seeds
+  criterion: median        # lowest median final SSE on F0 wins; ties -> lower mean
+  # Candidate configurations. The first candidate of each algorithm is the
+  # published default (or our provisional value where the paper gives none).
+  candidates:
+    MA:
+      - {mut_sigma_frac: 0.1}
+      - {mut_sigma_frac: 0.01}
+      - {mut_sigma_frac: 0.001}
+    ANS:
+      - {n_rule: one}       # n = 1
+      - {n_rule: half}      # n = ceil(D/2)
+      - {n_rule: full}      # n = D
+    PSO:
+      - {c1: 2.0, c2: 2.0, w_max: 0.9, w_min: 0.4}
+      - {c1: 1.49445, c2: 1.49445, w_max: 0.7298, w_min: 0.7298}
+      - {c1: 2.0, c2: 2.0, w_max: 0.9, w_min: 0.4, vmax_frac: 1.0}
+    DE:
+      - {F: 0.5, CR: 0.9}
+      - {F: 0.5, CR: 0.1}
+      - {F: 0.8, CR: 0.9}
+
+bias:                      # structural-bias test on f(x) ~ U(0,1)
+  runs: 1000                # 1000 as in Piotrowski (2018, Sec. 5.2)
+  seed_base: 20000
+  D: 6
+
+bic:                       # extra experiment: choose K by BIC
+  K_values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  runs: 5                  # fewer runs than the main study (cost); best of the runs is used
+  seed_base: 30000
+
+gpu:                       # extra experiments, run on an NVIDIA GPU (src/gpu)
+  validation:              # GPU port vs the CPU code on the main data sets
+    runs: 300
+    seed_base: 40000
+  noise:                   # robustness: noise level x noise realisation
+    noise_ratios: [0.02, 0.05, 0.10]
+    realisations: 10       # data seed = data_seed_base + 100 * (function no.) + realisation
+    data_seed_base: 5000   # disjoint from the data seeds of the main study (101-105)
+    runs: 30
+    seed_base: 1000000
+  noise_bic:               # noise study repeated with K chosen by BIC for each data set
+    K_values: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    scan_runs: 5           # per method and K; K minimises BIC of the lowest SSE of all methods
+    scan_seed_base: 20000000
+    runs: 30               # fresh runs at the chosen K (the same K for all methods)
+    seed_base: 30000000
+  budget:                  # larger budgets on the chirp F4 (data set of the main study)
+    case: F4
+    budgets: [20000, 50000, 100000, 200000]
+    runs: 100
+    seed_base: 9000000

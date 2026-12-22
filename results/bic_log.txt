@@ -1,0 +1,6 @@
+case  K_main  K_bic  K_aic  K_bic_MA  K_bic_ANS  K_bic_PSO  K_bic_DE
+  F1       6      4     10         4          4          4         4
+  F2       6      3      4         3          3          3         3
+  F3       6      5      8         5          5          5         5
+  F4      12      6     11         6          6          6         6
+  F5       4      4      9         4          4          4         4
