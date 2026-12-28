@@ -7,6 +7,7 @@
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
+\usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{adjustbox}
 \usepackage[section]{placeins}
@@ -15,12 +16,18 @@
 \usepackage{algpseudocode}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{microtype}
+\usepackage{textcomp}
+\usepackage{listings}
 \usepackage[hidelinks]{hyperref}
 
 \captionsetup{font=small,labelfont=bf}
 \graphicspath{{../figures/tr/}}
 \newcommand{\fittab}[1]{\begin{adjustbox}{max width=\textwidth}\input{tables_tr/#1}\end{adjustbox}}
 \floatname{algorithm}{Algoritma}
+\renewcommand{\lstlistingname}{Kod}
+\lstset{language=Python,basicstyle=\ttfamily\scriptsize,commentstyle=\itshape\color{black!60},
+  columns=fullflexible,keepspaces=true,showstringspaces=false,upquote=true,breaklines=true,
+  frame=tb,captionpos=t,aboveskip=\medskipamount,belowskip=\bigskipamount}
 \algblockdefx[Tekrar]{Tekrar}{TekrarSon}[1]{#1 \textbf{tekrarla}}{\textbf{tekrar sonu}}
 \algblockdefx[Her]{Her}{HerSon}[1]{\textbf{her} #1 \textbf{için}}{\textbf{döngü sonu}}
 
@@ -173,7 +180,7 @@ MA'nın diğer parametreleri özgün makaledeki değerlerindedir: $a_1=1$, $a_2=
 
 \paragraph{Yapısal yanlılık.} Her yöntem, $[0,1]^6$ üzerinde her çağrıda $U(0,1)$'den rastgele bir değer veren bir amaç fonksiyonunu 20.000'er değerlendirmeyle 1000 kez en küçüklemiştir. Yansız bir yöntemin son noktaları düzgün dağılmalıdır. Bunu koordinat başına Kolmogorov--Smirnov testiyle ($\alpha=0{,}05$) sınadık.
 
-\paragraph{Uygulama.} Ana deney Python ile işlemcide yürütülmüştür. Gürültü ve bütçe deneylerinde aynı yöntemlerin CUDA sürümü, NVIDIA RTX 2070 SUPER ekran kartında kullanılmıştır. Bu sürümün ana veri setlerindeki sonuçları işlemci kodununkilerden anlamlı biçimde ayrılmamıştır (20 sıra toplamı testi, düzeltilmiş en küçük $p=0{,}53$).
+\paragraph{Uygulama.} Ana deney Python ile işlemcide yürütülmüştür. Gürültü ve bütçe deneylerinde aynı yöntemlerin CUDA sürümü, NVIDIA RTX 2070 SUPER ekran kartında kullanılmıştır. Bu sürümün ana veri setlerindeki sonuçları işlemci kodununkilerden anlamlı biçimde ayrılmamıştır (20 sıra toplamı testi, düzeltilmiş en küçük $p=0{,}53$). Temel kodlar Ek~A'dadır.
 
 \paragraph{MA uygulamasının denetimi.} MA uygulamamız özgün makaledeki sonucu tam olarak yakalayamamıştır. 50 boyutlu Sphere fonksiyonunda, 95.000 değerlendirmeyle 5 koşunun medyanı $9{,}36\times10^{-9}$, ortalaması $8{,}75\times10^{-6}$'dır; özgün makalede bu değerler $2{,}95\times10^{-10}$ ve $1{,}18\times10^{-7}$'dir. Makale ile yazarların kodu arasında saptadığımız beş farkın hepsinde kodu izleyen sürümün medyanı $1{,}25\times10^{-14}$, ortalaması $2{,}88\times10^{-14}$ olmuştur; demek ki MA bu ayrıntılara güçlü biçimde bağlıdır.
 
@@ -269,5 +276,17 @@ Eşit bütçeyle ve sabit düğüm sayısıyla, serbest düğümlü kuadratik B-
 % =====================================================================
 \bibliographystyle{plainnat_tr}
 \bibliography{refs_tr}
+
+% =====================================================================
+\clearpage
+\section*{Ek A. Program kodları}
+
+Burada çalışmanın temel kodları verilmiştir. PSO ve DE, deney, analiz ve GPU kodları dahil programın tamamına \url{https://github.com/malierel/ma-ans-bspline-knots} adresinden ulaşılabilir. Taban matrisi okunması kolay sürümüyle gösterilmiştir; deneylerde aynı matrisi daha hızlı hesaplayan \texttt{basis\_matrix\_fast} kullanılmıştır. Yorumlardaki \texttt{C1}--\texttt{C8}, \texttt{D4}, \texttt{D5} (MA) ve \texttt{B2} (ANS) etiketleri, ilgili dosyanın başındaki uygulama notlarını, denklem numaraları ise özgün makaleleri gösterir.
+
+\lstinputlisting[linerange={34-73},caption={B-spline taban matrisi (\texttt{src/bspline.py})}]{../src/bspline.py}
+\lstinputlisting[linerange={33-51,84-100},caption={Düğümlerin onarılması ve SSE hesabı (\texttt{src/problem.py}; son iki işlev \texttt{KnotProblem} sınıfındandır)}]{../src/problem.py}
+\lstinputlisting[linerange={81-198},caption={Mayıs Sineği Optimizasyon Algoritması (\texttt{src/algorithms/ma.py})}]{../src/algorithms/ma.py}
+\clearpage
+\lstinputlisting[linerange={37-71},caption={Komşuluklar Arası Arama (\texttt{src/algorithms/ans.py})}]{../src/algorithms/ans.py}
 
 \end{document}
