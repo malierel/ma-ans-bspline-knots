@@ -45,7 +45,7 @@ En küçük kareler ile bulunan bir spline'ın başarısı, düğümlerin nereye
 % =====================================================================
 \section{Giriş}
 
-Düğümleri sabit olan bir spline'ın katsayıları doğrusal en küçük kareler ile bulunur. Düğümler serbest bırakılırsa, iyi yerleştirilmiş birkaç düğüm eşit aralıklı pek çok düğümün kaçırdığı bir kırılmayı ya da sıçramayı yakalayabilir. Ancak konveks olmaktan çıkan problem artık çok sayıda yerel minimum içerir. Genetik algoritmalar~\cite{holland1975}, PSO~\cite{kennedy1995} ve DE~\cite{storn1997} gibi popülasyon tabanlı yöntemler bu yüzden doğal bir seçimdir. ``Bedava öğle yemeği yok'' teoremlerine~\cite{wolpert1997} göre, bütün olası problemler üzerinden ortalama alındığında hiçbir yöntem diğerlerinden üstün değildir; bir yöntemin, kullanılacağı problem üzerinde sınanması gerekir.
+Düğümleri sabit olan bir spline'ın katsayıları doğrusal en küçük kareler ile bulunur. Düğümler serbest bırakılırsa, iyi yerleştirilmiş birkaç düğüm eşit aralıklı pek çok düğümün kaçırdığı bir kırılmayı ya da sıçramayı yakalayabilir. Ancak konveks olmaktan çıkan problem artık çok sayıda yerel minimum içerir. Genetik algoritmalar~\cite{holland1975}, parçacık sürü optimizasyonu (PSO)~\cite{kennedy1995} ve diferansiyel gelişim (DE)~\cite{storn1997} gibi popülasyon tabanlı yöntemler bu yüzden doğal bir seçimdir. ``Bedava öğle yemeği yok'' teoremlerine~\cite{wolpert1997} göre, bütün olası problemler üzerinden ortalama alındığında hiçbir yöntem diğerlerinden üstün değildir; bir yöntemin, kullanılacağı problem üzerinde sınanması gerekir.
 
 Burada düğüm yerleştirme için görece yeni iki yöntemi sınıyoruz: Mayıs Sineği Optimizasyon Algoritması (MA)~\cite{zervoudakis2020} ve Komşuluklar Arası Arama (ANS)~\cite{wu2016}. Bildiğimiz kadarıyla ANS, serbest düğümlü B-spline yaklaşımına daha önce uygulanmamış, MA ile ANS de doğrudan karşılaştırılmamıştır. MA'nın düğüm yerleştirmede bulabildiğimiz en yakın önceki kullanımı, bir kömür kesicisinin kesme yolunu planlayan ve MA'yı yalnızca PSO ile karşılaştıran \citet{cheng2024} çalışmasıdır.
 
@@ -80,7 +80,7 @@ Q_m(x)=\frac{1}{h^2}
 \end{equation}
 Serbest düğümler eşit aralıklı olmadığından hesaplarda bağıntının kendisi kullanılır.
 
-$B_{ij}=B_{j,2}(x_i)$ olmak üzere en küçüklenen büyüklük şudur:
+$B_{ij}=B_{j,2}(x_i)$ olmak üzere en küçüklenen büyüklük, hata kareleri toplamıdır (SSE):
 \begin{equation}
 \mathrm{SSE}(\boldsymbol\tau)=\min_{\mathbf c}\ \lVert\mathbf B(\boldsymbol\tau)\,\mathbf c-\mathbf y\rVert_2^2 .
 \end{equation}
@@ -171,12 +171,18 @@ MA'nın diğer parametreleri özgün makaledeki değerlerindedir: $a_1=1$, $a_2=
 
 \paragraph{Daha büyük bütçe.} $F_4$'te her yöntem ayrıca 200.000'e varan değerlendirmeyle 100'er kez çalıştırılmıştır.
 
+\paragraph{Yapısal yanlılık.} Her yöntem, $[0,1]^6$ üzerinde her çağrıda $U(0,1)$'den rastgele bir değer veren bir amaç fonksiyonunu 20.000'er değerlendirmeyle 1000 kez en küçüklemiştir. Yansız bir yöntemin son noktaları düzgün dağılmalıdır. Bunu koordinat başına Kolmogorov--Smirnov testiyle ($\alpha=0{,}05$) sınadık.
+
 \paragraph{Uygulama.} Ana deney Python ile işlemcide yürütülmüştür. Gürültü ve bütçe deneylerinde aynı yöntemlerin CUDA sürümü, NVIDIA RTX 2070 SUPER ekran kartında kullanılmıştır. Bu sürümün ana veri setlerindeki sonuçları işlemci kodununkilerden anlamlı biçimde ayrılmamıştır (20 sıra toplamı testi, düzeltilmiş en küçük $p=0{,}53$).
+
+\paragraph{MA uygulamasının denetimi.} MA uygulamamız özgün makaledeki sonucu tam olarak yakalayamamıştır. 50 boyutlu Sphere fonksiyonunda, 95.000 değerlendirmeyle 5 koşunun medyanı $9{,}36\times10^{-9}$, ortalaması $8{,}75\times10^{-6}$'dır; özgün makalede bu değerler $2{,}95\times10^{-10}$ ve $1{,}18\times10^{-7}$'dir. Makale ile yazarların kodu arasında saptadığımız beş farkın hepsinde kodu izleyen sürümün medyanı $1{,}25\times10^{-14}$, ortalaması $2{,}88\times10^{-14}$ olmuştur; demek ki MA bu ayrıntılara güçlü biçimde bağlıdır.
 
 % =====================================================================
 \section{Bulgular}
 
 \subsection{Ana deney}
+
+Sonuçlar Tablo~\ref{tab:summary} ve Tablo~\ref{tab:wtl}'de, en iyi eğriler Şekil~\ref{fig:fits}'de verilmiştir. ANS 6 galibiyet, 8 beraberlik ve 1 yenilgi almış, yalnızca $F_1$'de PSO'ya yenilmiştir. MA'nın 3 galibiyeti, 3 beraberliği ve 9 yenilgisi vardır. Düzgün $F_1$'de en iyi yöntem, koşularının \%73'ünde en iyi çözümü bulan PSO'dur. En zor durum olan $F_4$'te en düşük medyanı ANS vermiştir. DE en iyi çözüme hiç ulaşamamış, ancak $F_1$, $F_2$, $F_3$ ve $F_4$'te sonuçları diğer yöntemlerinkinden daha az değişmiştir. $F_5$'te MA, ANS ve PSO 30 koşunun hepsinde aynı düğümleri bulmuştur; bu düğümlerin gerçek düğümlere ortalama uzaklığı 0{,}00963'tür. Farklar küçüktür: En büyük ve en küçük SSE medyanı arasındaki fark $F_5$'te \%0{,}5, $F_4$'te \%2{,}6'dır ve diğer fonksiyonlarda bu iki değerin arasında kalır. Friedman testi anlamlı değildir ($p=0{,}2304$; ANS ve DE'nin ortalama sırası eşittir); beş fonksiyonla bu testin gücü düşüktür.
 
 \begin{table}[!htb]
 \centering\small
@@ -202,11 +208,11 @@ MA'nın diğer parametreleri özgün makaledeki değerlerindedir: $a_1=1$, $a_2=
 \caption{O ana kadar bulunan en iyi SSE ile bilinen en iyi SSE arasındaki farkın medyanı ve çeyrekler arası aralığı. $10^{-7}$'den küçük farklar $10^{-7}$'de gösterilmiştir.}\label{fig:conv}
 \end{figure}
 
-Sonuçlar Tablo~\ref{tab:summary} ve Tablo~\ref{tab:wtl}'de, en iyi eğriler Şekil~\ref{fig:fits}'de verilmiştir. ANS 6 galibiyet, 8 beraberlik ve 1 yenilgi almış, yalnızca $F_1$'de PSO'ya yenilmiştir. MA'nın 3 galibiyeti, 3 beraberliği ve 9 yenilgisi vardır. Düzgün $F_1$'de en iyi yöntem, koşularının \%73'ünde en iyi çözümü bulan PSO'dur. En zor durum olan $F_4$'te en düşük medyanı ANS vermiştir. DE en iyi çözüme hiç ulaşamamış, ancak $F_1$, $F_2$, $F_3$ ve $F_4$'te sonuçları diğer yöntemlerinkinden daha az değişmiştir. $F_5$'te MA, ANS ve PSO 30 koşunun hepsinde aynı düğümleri bulmuştur; bu düğümlerin gerçek düğümlere ortalama uzaklığı 0{,}00963'tür. Farklar küçüktür: En büyük ve en küçük SSE medyanı arasındaki fark $F_5$'te \%0{,}5, $F_4$'te \%2{,}6'dır ve diğer fonksiyonlarda bu iki değerin arasında kalır. Friedman testi anlamlı değildir ($p=0{,}2304$; ANS ve DE'nin ortalama sırası eşittir); beş fonksiyonla bu testin gücü düşüktür.
-
 MA'nın nerede geride kaldığı Şekil~\ref{fig:conv}'de görülür. MA, $F_4$ dışındaki bütün fonksiyonlarda en fazla 950 değerlendirmede son medyanının \%0{,}1 yakınına gelir, sonrasında neredeyse hiç değişmez. ANS'nin yakınsaması daha uzun sürer ama $F_1$ ve $F_2$'de daha düşük bir hatada biter. DE bütçe bittiğinde hâlâ iyileşmektedir; PSO'nun medyanı ise $F_4$ dışında yaklaşık 12.000 ile 16.000 değerlendirme arasında durur.
 
 \subsection{Gürültü deneyi}
+
+\paragraph{Sabit $K$.} SSE'de ANS her gürültü düzeyinde en iyi, MA ise en kötü ortalama sırayı almıştır (Tablo~\ref{tab:ranks}, Şekil~\ref{fig:extra}(b)). Düzeyler birleştirildiğinde MA'nın diğer yöntemlerin her birinden geride kalması anlamlıdır. ANS'nin PSO ve DE'ye üstünlüğü ise bu testte anlamlılık sınırını geçmez ($p=0{,}057$ ve $p=0{,}099$).
 
 \begin{table}[!htb]
 \centering\small
@@ -220,8 +226,6 @@ MA'nın nerede geride kaldığı Şekil~\ref{fig:conv}'de görülür. MA, $F_4$ 
 \caption{(a) $F_4$'te bütçeye göre son SSE: 100 koşunun medyanı ve çeyrekler arası aralığı. (b) 150 veri seti üzerinden ortalama sıralar.}\label{fig:extra}
 \end{figure}
 
-\paragraph{Sabit $K$.} SSE'de ANS her gürültü düzeyinde en iyi, MA ise en kötü ortalama sırayı almıştır (Tablo~\ref{tab:ranks}, Şekil~\ref{fig:extra}(b)). Düzeyler birleştirildiğinde MA'nın diğer yöntemlerin her birinden geride kalması anlamlıdır. ANS'nin PSO ve DE'ye üstünlüğü ise bu testte anlamlılık sınırını geçmez ($p=0{,}057$ ve $p=0{,}099$).
-
 Gerçek hatada sıralama değişir: Düzeyler birleştirildiğinde MA birincidir ve diğerlerinden anlamlı olarak iyidir (PSO'ya karşı $p=0{,}020$). Yine de fark küçüktür. MA'nın hatası grup ortalamasında ANS'ninkinden \%2{,}0, PSO'nunkinden \%1{,}8, DE'ninkinden \%4{,}2 düşüktür. \%2 gürültüde ise MA'nın hiçbir yöntemden anlamlı farkı yoktur.
 
 SSE ile gerçek hata arasındaki ilişkiyi, veri seti başına hesaplanan Spearman sıra korelasyonlarının medyanıyla ölçtük. Bu değer \%10 gürültüde $F_1$'den $F_4$'e kadar negatiftir ($-0{,}58$ ile $-0{,}70$ arası); yani SSE'si düşük koşular gerçek fonksiyondan daha uzakta kalma eğilimindedir. \%2 ve \%5 gürültüde işaret fonksiyona göre değişir; örneğin $F_4$'te \%2 gürültüde korelasyon $+0{,}62$'dir. $K$'nın gerçek düğüm sayısına eşit olduğu $F_5$'te ise korelasyon her düzeyde pozitiftir.
@@ -230,11 +234,19 @@ SSE ile gerçek hata arasındaki ilişkiyi, veri seti başına hesaplanan Spearm
 
 \%10 gürültüde daha küçük $K$, gerçek hatayı medyanda ANS için \%12{,}4, PSO için \%10{,}4, DE için \%14{,}0 düşürmüştür. MA'daki değişim (\%3{,}8) anlamlı değildir. \%2 gürültüde hiçbir yöntemde anlamlı bir değişim görülmemiştir.
 
+\paragraph{Özetleme biçimine duyarlılık.} Birleşik testlerin bazıları özetleme biçimine duyarlıdır. Log medyanlar yerine sıraların ortalaması alındığında sonuçlar şöyle değişir:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item Sabit $K$, SSE: ANS'nin PSO ve DE'ye, PSO'nun da DE'ye üstünlüğü anlamlı olur; MA--DE farkı anlamlılığını yitirir.
+\item Sabit $K$, gerçek hata: MA--PSO farkı anlamlılığını yitirir.
+\item BIC ile seçilen $K$, SSE: MA'nın DE'ye üstünlüğü anlamlı olur; ANS--PSO farkı anlamlılığını yitirir.
+\item BIC ile seçilen $K$, gerçek hata: MA'nın DE'ye ve ANS'nin PSO'ya üstünlüğü anlamlı olur (ikincisi için $p=0{,}049$).
+\end{itemize}
+
 \subsection{Daha büyük bütçe ve yapısal yanlılık}
 
 $F_4$'te daha fazla değerlendirme MA'ya yaramamıştır (Şekil~\ref{fig:extra}(a)): SSE medyanı 20.000 değerlendirmede 1{,}5306, 200.000 değerlendirmede 1{,}5316'dır. ANS 100.000 değerlendirmeye kadar diğerlerinden anlamlı olarak iyidir. Bu farkların PSO ve DE'ye karşı ana deneyde anlamlı çıkmaması, orada 100 yerine 30 koşu yapılmış olmasıyla açıklanabilir. 200.000'de en düşük medyan DE'nindir (1{,}4592; ANS 1{,}4628), ancak aradaki fark anlamlı değildir ($p=0{,}23$). $F_4$'ü güvenilir biçimde çözen bir yöntem yoktur. Bilinen en iyi çözümü en sık bulan ANS bile buna koşularının yalnızca \%6 ile \%10'unda ulaşır.
 
-Yanlılık testinde her yöntem, $[0,1]^6$ üzerinde her çağrıda $U(0,1)$'den rastgele bir değer veren bir amaç fonksiyonunu 20.000'er değerlendirmeyle 1000 kez en küçüklemiştir. Yansız bir yöntemin son noktaları düzgün dağılmalıdır. Oysa dört yöntemde de altı koordinatın hepsinde düzgün dağılım reddedilmiştir (koordinat başına Kolmogorov--Smirnov testi, $\alpha=0{,}05$). Arama boyunca denenen bütün noktalara bakıldığında MA, koordinatların \%76{,}9'unu aralığın orta yarısına, PSO ise \%45{,}0'ını tam sınırlara yerleştirir.
+Yanlılık testinde dört yöntemin de altı koordinatının hepsinde düzgün dağılım reddedilmiştir. Arama boyunca denenen bütün noktalara bakıldığında MA, koordinatların \%76{,}9'unu aralığın orta yarısına, PSO ise \%45{,}0'ını tam sınırlara yerleştirir.
 
 % =====================================================================
 \section{Tartışma}
@@ -243,17 +255,11 @@ $K$ sabitken ve bütçe 20.000 değerlendirmeyken SSE'de genel olarak en iyi yö
 
 Daha düşük SSE her zaman daha iyi bir eğri demek değildir. Gürültü yüksek ve düğüm fazlaysa fazladan serbestlik gürültüyü izlemeye gider, daha güçlü bir yöntem de bunu daha iyi yapar. MA'nın erken durması o zaman kendi lehine işler. MA'nın sabit $K$ ile gerçek hatada öne geçip BIC ile bu üstünlüğü yitirmesi bu açıklamayla uyumludur.
 
-Çalışmanın sınırları da vardır. Veriler yapay ve tek boyutludur; tek bir örneklem büyüklüğü ve Gauss gürültüsü kullanılmıştır. Gürültü deneyi de aynı beş fonksiyona dayandığından testler başka fonksiyonlara genellenemez. Her yöntem tek bir fonksiyonda, üç aday arasından ayarlanmıştır. BIC dört yöntemin en iyi sonucundan hesaplandığı için tek bir yöntem kullanan biri başka bir $K$ bulabilir. Yanlılık sonuçları, sınırlarda kırpma yapılmasına bağlıdır.
+Yapısal yanlılık yalnızca ANS'ye özgü değildir; dört yöntemde de görülmüştür. MA'nın aralığın ortasına, PSO'nun sınırlara yönelmesi amaç fonksiyonundan kaynaklanmaz. Bu yüzden iyi düğümlerin aralığın neresinde olduğu yöntemlerin sıralamasını etkileyebilir; bu etkiyi düğüm probleminde ayrıca ölçmedik.
 
-Birleşik testlerin bazıları özetleme biçimine duyarlıdır. Log medyanlar yerine sıraların ortalaması alındığında sonuçlar şöyle değişir:
-\begin{itemize}\setlength{\itemsep}{0pt}
-\item Sabit $K$, SSE: ANS'nin PSO ve DE'ye, PSO'nun da DE'ye üstünlüğü anlamlı olur; MA--DE farkı anlamlılığını yitirir.
-\item Sabit $K$, gerçek hata: MA--PSO farkı anlamlılığını yitirir.
-\item BIC ile seçilen $K$, SSE: MA'nın DE'ye üstünlüğü anlamlı olur; ANS--PSO farkı anlamlılığını yitirir.
-\item BIC ile seçilen $K$, gerçek hata: MA'nın DE'ye ve ANS'nin PSO'ya üstünlüğü anlamlı olur (ikincisi için $p=0{,}049$).
-\end{itemize}
+Özetleme biçimiyle değişen sonuçlardan özellikle ikisi temkinli okunmalıdır: sabit $K$ ile gerçek hatada MA'nın PSO'ya üstünlüğü ve BIC ile seçilen $K$'da ANS ile PSO'nun gerçek hataları arasında fark bulunmaması.
 
-MA uygulamamız özgün makaledeki sonucu tam olarak yakalayamamıştır. 50 boyutlu Sphere fonksiyonunda, 95.000 değerlendirmeyle 5 koşunun medyanı $9{,}36\times10^{-9}$, ortalaması $8{,}75\times10^{-6}$'dır; özgün makalede bu değerler $2{,}95\times10^{-10}$ ve $1{,}18\times10^{-7}$'dir. Makale ile yazarların kodu arasında saptadığımız beş farkın hepsinde kodu izleyen sürümün medyanı $1{,}25\times10^{-14}$, ortalaması $2{,}88\times10^{-14}$ olmuştur; demek ki MA bu ayrıntılara güçlü biçimde bağlıdır. Kodu izleyen sürüm düğüm probleminde sınanmadığından, MA hakkındaki sonuçlarımız yalnızca makaledeki ayarlar için geçerlidir.
+Çalışmanın sınırları da vardır. Veriler yapay ve tek boyutludur; tek bir örneklem büyüklüğü ve Gauss gürültüsü kullanılmıştır. Gürültü deneyi de aynı beş fonksiyona dayandığından testler başka fonksiyonlara genellenemez. Her yöntem tek bir fonksiyonda, üç aday arasından ayarlanmıştır. BIC dört yöntemin en iyi sonucundan hesaplandığı için tek bir yöntem kullanan biri başka bir $K$ bulabilir. Yanlılık sonuçları, sınırlarda kırpma yapılmasına bağlıdır. Yazarların kodunu izleyen MA sürümü düğüm probleminde sınanmadığından, MA hakkındaki sonuçlarımız yalnızca makaledeki ayarlar için geçerlidir.
 
 % =====================================================================
 \section{Sonuç}
